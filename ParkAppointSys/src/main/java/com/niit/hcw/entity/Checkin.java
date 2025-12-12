@@ -1,0 +1,26 @@
+package com.niit.hcw.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.niit.hcw.common.BaseEntity;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Data
+@EqualsAndHashCode(callSuper = true)
+@TableName("checkins")
+public class Checkin extends BaseEntity {
+    private Long reservationId;
+    private Long lotId;
+    private String vehiclePlate;
+    private Long entryGateId;
+    private LocalDateTime entryTime;
+    private String entryImage;
+    private Long exitGateId;
+    private LocalDateTime exitTime;
+    private String exitImage;
+    private BigDecimal parkingFee;
+    private String status; // parking, left
+}
