@@ -1,0 +1,103 @@
+<template>
+  <div class="common-layout h-screen flex">
+    <el-container class="h-full">
+      <el-aside width="200px" class="bg-slate-800 text-white flex flex-col transition-all duration-300">
+        <div class="h-16 flex items-center justify-center font-bold text-xl border-b border-slate-700">
+          PARK VUE
+        </div>
+        <el-menu
+          router
+          :default-active="$route.path"
+          background-color="#1e293b"
+          text-color="#fff"
+          active-text-color="#409EFF"
+          class="border-none flex-1"
+        >
+          <el-menu-item index="/dashboard">
+            <el-icon><Odometer /></el-icon>
+            <span>控制台</span>
+          </el-menu-item>
+          <el-sub-menu index="/parking">
+            <template #title>
+              <el-icon><Location /></el-icon>
+              <span>停车场管理</span>
+            </template>
+            <el-menu-item index="/parking/list">停车场列表</el-menu-item>
+            <el-menu-item index="/parking/spaces">车位管理</el-menu-item>
+            <el-menu-item index="/parking/rules">计费规则</el-menu-item>
+          </el-sub-menu>
+          <el-menu-item index="/orders">
+            <el-icon><List /></el-icon>
+            <span>订单管理</span>
+          </el-menu-item>
+          <el-menu-item index="/users">
+            <el-icon><User /></el-icon>
+            <span>用户管理</span>
+          </el-menu-item>
+          <el-menu-item index="/marketing">
+            <el-icon><Present /></el-icon>
+            <span>营销管理</span>
+          </el-menu-item>
+          <el-menu-item index="/system">
+            <el-icon><Setting /></el-icon>
+            <span>系统设置</span>
+          </el-menu-item>
+        </el-menu>
+      </el-aside>
+      <el-container>
+        <el-header class="bg-white border-b flex items-center justify-between px-4">
+          <div class="flex items-center">
+            <el-breadcrumb separator="/">
+              <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
+              <el-breadcrumb-item>{{ $route.name }}</el-breadcrumb-item>
+            </el-breadcrumb>
+          </div>
+          <div class="flex items-center gap-4">
+            <el-dropdown>
+              <span class="el-dropdown-link flex items-center cursor-pointer">
+                管理员 <el-icon class="el-icon--right"><arrow-down /></el-icon>
+              </span>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item>个人资料</el-dropdown-item>
+                  <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </el-header>
+        <el-main class="bg-gray-50 p-4">
+          <router-view v-slot="{ Component }">
+            <transition name="fade" mode="out-in">
+              <component :is="Component" />
+            </transition>
+          </router-view>
+        </el-main>
+      </el-container>
+    </el-container>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+import { Odometer, Location, List, User, Present, Setting, ArrowDown } from '@element-plus/icons-vue'
+
+const router = useRouter()
+
+const handleLogout = () => {
+  // TODO: Clear token
+  router.push('/login')
+}
+</script>
+
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>
