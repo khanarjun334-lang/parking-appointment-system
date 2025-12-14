@@ -11,17 +11,54 @@ import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.niit.hcw.common.Result;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.niit.hcw.dto.ParkingLotNearbyResponse;
 import com.niit.hcw.entity.ParkingLot;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import javax.servlet.http.HttpServletRequest;
 
 @RestController
 @Tag(name = "ParkingLotController-停车场接口", description = "停车场基础信息管理")
 @RequestMapping("/parking-lots")
 public class ParkingLotController extends BaseController<ParkingLotService, ParkingLot> {
+    @Override
+    @GetMapping("/page")
+    @Operation(summary = "分页查询", description = "支持按名称、地址、状态模糊/精确搜索")
+    public Result<IPage<ParkingLot>> page(
+            @RequestParam(defaultValue = "1") @Parameter(description = "当前页码") Integer current,
+            @RequestParam(defaultValue = "10") @Parameter(description = "每页条数") Integer size) {
+        String name = null;
+        String address = null;
+        String enabledStr = null;
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs != null) {
+            HttpServletRequest request = attrs.getRequest();
+            name = request.getParameter("name");
+            address = request.getParameter("address");
+            enabledStr = request.getParameter("enabled");
+        }
+        LambdaQueryWrapper<ParkingLot> qw = new LambdaQueryWrapper<>();
+        if (name != null && !name.trim().isEmpty()) {
+            qw.like(ParkingLot::getName, name.trim());
+        }
+        if (address != null && !address.trim().isEmpty()) {
+            qw.like(ParkingLot::getAddress, address.trim());
+        }
+        if (enabledStr != null && !enabledStr.trim().isEmpty()) {
+            try {
+                Integer enabled = Integer.parseInt(enabledStr.trim());
+                qw.eq(ParkingLot::getEnabled, enabled);
+            } catch (NumberFormatException ignored) {}
+        }
+        IPage<ParkingLot> page = service.page(new Page<>(current, size), qw);
+        return Result.success(page);
+    }
     @GetMapping("/nearby")
     @Operation(summary = "附近停车场", description = "按半径搜索附近停车场并返回距离")
     public Result<List<ParkingLotNearbyResponse>> nearby(

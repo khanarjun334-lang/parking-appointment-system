@@ -17,6 +17,13 @@ import com.niit.hcw.exception.BusinessException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import javax.servlet.http.HttpServletRequest;
 
 @RestController
 @Tag(name = "UserController-用户接口", description = "用户注册、登录、角色分配等功能")
@@ -62,12 +69,52 @@ public class UserController extends BaseController<UserService, User> {
         return Result.success(token);
     }
 
+    @PostMapping("/logout")
+    @Operation(summary = "用户登出", description = "清除当前登录会话的Token")
+    public Result<Void> logout() {
+        StpUtil.logout();
+        return Result.success();
+    }
+
     @PostMapping("/{userId}/roles/{roleId}")
-    @SaCheckPermission("user:assign:role") // 需要有分配角色的权限
+    @SaCheckPermission("user:assign:role")
     @Operation(summary = "分配角色", description = "为用户追加一个角色")
     public Result<Void> assignRole(@PathVariable @Parameter(description = "用户ID") Long userId,
                                    @PathVariable @Parameter(description = "角色ID") Long roleId) {
         service.assignRole(userId, roleId);
         return Result.success();
+    }
+
+    @Override
+    @GetMapping("/page")
+    @Operation(summary = "分页查询", description = "支持按用户名、手机号、状态搜索")
+    public Result<IPage<User>> page(
+            @RequestParam(defaultValue = "1") @Parameter(description = "当前页码") Integer current,
+            @RequestParam(defaultValue = "10") @Parameter(description = "每页条数") Integer size) {
+        String username = null;
+        String mobile = null;
+        String statusStr = null;
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs != null) {
+            HttpServletRequest request = attrs.getRequest();
+            username = request.getParameter("username");
+            mobile = request.getParameter("mobile");
+            statusStr = request.getParameter("status");
+        }
+        LambdaQueryWrapper<User> qw = new LambdaQueryWrapper<>();
+        if (username != null && !username.trim().isEmpty()) {
+            qw.like(User::getUsername, username.trim());
+        }
+        if (mobile != null && !mobile.trim().isEmpty()) {
+            qw.like(User::getMobile, mobile.trim());
+        }
+        if (statusStr != null && !statusStr.trim().isEmpty()) {
+            try {
+                Integer status = Integer.parseInt(statusStr.trim());
+                qw.eq(User::getStatus, status);
+            } catch (NumberFormatException ignored) {}
+        }
+        IPage<User> page = service.page(new Page<>(current, size), qw);
+        return Result.success(page);
     }
 }
