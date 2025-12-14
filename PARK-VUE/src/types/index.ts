@@ -1,48 +1,273 @@
+export interface ApiResponse<T = any> {
+  code: number;
+  message: string;
+  data: T;
+}
+
+export interface PageResult<T> {
+  size: number;
+  total: number;
+  pages: number;
+  records: T[];
+  current: number;
+}
+
+// 1. User & RBAC
+export interface User {
+  id: number;
+  username: string;
+  password?: string; // usually not returned, but for creating
+  mobile?: string;
+  nickname?: string;
+  avatarUrl?: string;
+  balance: number;
+  score: number;
+  status: number; // 1: normal, 0: disabled
+  openid?: string;
+  registrationCode?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface Role {
+  id: number;
+  code: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+}
+
+export interface Permission {
+  id: number;
+  code: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+}
+
+export interface UserRole {
+  id: number;
+  userId: number;
+  roleId: number;
+  createdAt: string;
+}
+
+export interface RolePermission {
+  id: number;
+  roleId: number;
+  permissionId: number;
+  createdAt: string;
+}
+
+export interface LoginResponse {
+  tokenValue: string;
+  tokenName: string;
+  [key: string]: any;
+}
+
+// 2. Parking Core
+export interface Operator {
+  id: number;
+  name: string;
+  contactName?: string;
+  mobile?: string;
+  email?: string;
+  status: number;
+  createdAt: string;
+}
+
 export interface ParkingLot {
   id: number;
+  operatorId?: number;
   name: string;
   address: string;
   longitude?: number;
   latitude?: number;
   totalSpaces: number;
   availableSpaces: number;
-  enabled: 0 | 1; // Mapped from status/enabled
+  enabled: number; // 1: enabled, 0: disabled
+  bizHours?: string;
   rating: number;
-  tags?: string[];
+  reviewCount: number;
+  tags?: string;
+  priceDesc?: string;
   imageUrl?: string;
-  status: 0 | 1; // Keeping as requested
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-export interface User {
+export interface LotGate {
   id: number;
-  username: string;
-  nickname?: string;
-  mobile?: string;
-  balance: number;
-  score: number;
-  status: 0 | 1;
+  lotId: number;
+  code: string;
+  name?: string;
+  type: 'entry' | 'exit';
+  deviceId?: string;
+  status: number;
   createdAt: string;
 }
 
-export interface Order {
+export interface ParkingSpace {
+  id: number;
+  lotId: number;
+  code: string;
+  zone?: string;
+  floor?: string;
+  status: 'available' | 'reserved' | 'occupied' | 'offline';
+  type: 'normal' | 'disabled' | 'ev' | 'vip';
+  hasCharger: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// 3. Pricing & Marketing
+export interface PricingRule {
+  id: number;
+  lotId: number;
+  name: string;
+  priority: number;
+  ruleType: 'hourly' | 'tiered' | 'flat';
+  basePrice: number;
+  baseMinutes: number;
+  unitPrice: number;
+  unitMinutes: number;
+  dailyCap?: number;
+  isDefault: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface PricingRuleItem {
+  id: number;
+  ruleId: number;
+  dayType: 'all' | 'workday' | 'weekend' | 'holiday';
+  startHour: string | { hour: number; minute: number; second: number };
+  endHour: string | { hour: number; minute: number; second: number };
+  priceMultiplier: number;
+  createdAt: string;
+}
+
+export interface Coupon {
+  id: number;
+  name: string;
+  type: 'amount' | 'percent';
+  value: number;
+  minSpend: number;
+  startTime: string;
+  endTime: string;
+  totalCount: number;
+  status: number;
+  createdAt: string;
+}
+
+export interface UserCoupon {
+  id: number;
+  userId: number;
+  couponId: number;
+  status: 'unused' | 'used' | 'expired';
+  usedAt?: string;
+  orderNo?: string;
+  createdAt: string;
+}
+
+// 4. Orders & Reservations
+export interface Reservation {
   id: number;
   orderNo: string;
   userId: number;
   lotId: number;
+  spaceId?: number;
   vehiclePlate: string;
   startTime: string;
   endTime: string;
   status: 'PENDING' | 'PAID' | 'active' | 'completed' | 'cancelled' | 'timeout';
   totalAmount: number;
+  discountAmount: number;
   payAmount: number;
-  createTime: string;
+  payChannel?: 'wechat' | 'alipay' | 'balance';
+  payTime?: string;
+  cancelReason?: string;
+  version: number;
+  createdAt: string;
+  updatedAt?: string;
 }
 
-export interface PricingRule {
+export interface ReservationSlot {
+  id: number;
+  reservationId: number;
+  spaceId: number;
+  slotStart: string;
+  slotEnd: string;
+  createdAt: string;
+}
+
+export interface Checkin {
+  id: number;
+  reservationId?: number;
+  lotId: number;
+  vehiclePlate: string;
+  entryGateId?: number;
+  entryTime: string;
+  entryImage?: string;
+  exitGateId?: number;
+  exitTime?: string;
+  exitImage?: string;
+  parkingFee?: number;
+  status: 'parking' | 'left';
+  createdAt: string;
+}
+
+export interface Payment {
+  id: number;
+  orderNo: string;
+  transId?: string;
+  channel: 'wechat' | 'alipay' | 'balance';
+  amount: number;
+  status: 'INIT' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+  paidAt?: string;
+  callbackJson?: string;
+  createdAt: string;
+}
+
+// 5. Support & Extension
+export interface UserVehicle {
+  id: number;
+  userId: number;
+  plateNo: string;
+  brand?: string;
+  color?: string;
+  isEv: number;
+  isDefault: number;
+  createdAt: string;
+}
+
+export interface LotReview {
   id: number;
   lotId: number;
-  name: string;
-  ruleType: 'hourly' | 'tiered' | 'flat';
-  basePrice: number;
-  unitPrice: number;
+  userId: number;
+  orderNo?: string;
+  score: number;
+  content?: string;
+  images?: string;
+  reply?: string;
+  isAnonymous: number;
+  createdAt: string;
+}
+
+export interface FavoriteLot {
+  id: number;
+  userId: number;
+  lotId: number;
+  createdAt: string;
+}
+
+export interface AuditLog {
+  id: number;
+  operatorId?: number;
+  operatorType?: 'user' | 'admin' | 'system';
+  action: string;
+  target?: string;
+  ipAddress?: string;
+  details?: string;
+  createdAt: string;
 }

@@ -1,0 +1,33 @@
+import request from '@/utils/request'
+import type { Reservation, PageResult, ApiResponse } from '@/types'
+
+export const getOrdersPage = (params: { current: number; size: number }) => {
+  return request<ApiResponse<PageResult<Reservation>>>({
+    url: '/reservations/page',
+    method: 'get',
+    params
+  })
+}
+
+export const getOrder = (id: number) => {
+  return request<ApiResponse<Reservation>>({
+    url: `/reservations/${id}`,
+    method: 'get'
+  })
+}
+
+export const cancelOrder = (orderNo: string, reason: string) => {
+  return request<ApiResponse<boolean>>({
+    url: `/reservations/${orderNo}/cancel`,
+    method: 'post',
+    params: { reason }
+  })
+}
+
+export const placeOrder = (data: any) => {
+  return request<ApiResponse<Reservation>>({
+    url: '/reservations/place-order',
+    method: 'post',
+    data
+  })
+}

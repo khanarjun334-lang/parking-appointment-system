@@ -1,10 +1,36 @@
 <template>
   <div>
     <h2 class="text-2xl font-bold mb-4">系统设置</h2>
-    <el-tabs>
-      <el-tab-pane label="角色与权限">角色与权限管理</el-tab-pane>
-      <el-tab-pane label="日志">操作日志</el-tab-pane>
-      <el-tab-pane label="设置">通用设置</el-tab-pane>
+    <el-tabs v-model="active" @tab-change="onTabChange">
+      <el-tab-pane label="角色与权限" name="roles" />
+      <el-tab-pane label="运营商" name="operators" />
+      <el-tab-pane label="审计日志" name="audit" />
     </el-tabs>
+    <div class="mt-4">
+      <router-view />
+    </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+const route = useRoute()
+const router = useRouter()
+const active = ref<'roles' | 'operators' | 'audit'>('roles')
+
+watch(
+  () => route.name,
+  (name) => {
+    if (name === 'system-roles') active.value = 'roles'
+    else if (name === 'system-operators') active.value = 'operators'
+    else if (name === 'system-audit') active.value = 'audit'
+  },
+  { immediate: true }
+)
+
+const onTabChange = (name: string) => {
+  router.push(`/system/${name}`)
+}
+</script>

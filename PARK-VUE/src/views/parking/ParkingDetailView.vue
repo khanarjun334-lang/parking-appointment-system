@@ -1,13 +1,134 @@
 <template>
-  <div>
-    <h2 class="text-2xl font-bold mb-4">停车场详情</h2>
-    <!-- Map integration will go here -->
+  <div v-loading="loading">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-2xl font-bold">停车场详情</h2>
+      <el-button @click="$router.back()">返回</el-button>
+    </div>
+
     <div class="h-96 mb-4 rounded overflow-hidden shadow">
       <MapContainer />
     </div>
+
+    <el-card v-if="parkingLot" class="mb-4">
+      <template #header>
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-lg">{{ parkingLot.name }}</span>
+          <el-tag :type="parkingLot.enabled === 1 ? 'success' : 'danger'">
+            {{ parkingLot.enabled === 1 ? '营业中' : '暂停营业' }}
+          </el-tag>
+        </div>
+      </template>
+      <el-descriptions :column="2" border>
+        <el-descriptions-item label="ID">{{ parkingLot.id }}</el-descriptions-item>
+        <el-descriptions-item label="地址">{{ parkingLot.address }}</el-descriptions-item>
+        <el-descriptions-item label="总车位">{{ parkingLot.totalSpaces }}</el-descriptions-item>
+        <el-descriptions-item label="可用车位">{{ parkingLot.availableSpaces }}</el-descriptions-item>
+        <el-descriptions-item label="评分">{{ parkingLot.rating }} ({{ parkingLot.reviewCount }} 评价)</el-descriptions-item>
+        <el-descriptions-item label="营业时间">{{ parkingLot.bizHours }}</el-descriptions-item>
+        <el-descriptions-item label="价格描述">{{ parkingLot.priceDesc }}</el-descriptions-item>
+        <el-descriptions-item label="标签">{{ parkingLot.tags }}</el-descriptions-item>
+      </el-descriptions>
+    </el-card>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+      <el-card shadow="hover">
+        <template #header>累计收入(¥)</template>
+        <div class="text-3xl font-bold text-green-600">{{ revenue.toFixed(2) }}</div>
+      </el-card>
+      <el-card shadow="hover">
+        <template #header>订单总数</template>
+        <div class="text-3xl font-bold text-blue-600">{{ ordersCount }}</div>
+      </el-card>
+      <el-card shadow="hover">
+        <template #header>占用车位</template>
+        <div class="text-3xl font-bold text-orange-600">{{ occupiedCount }}</div>
+      </el-card>
+      <el-card shadow="hover">
+        <template #header>可用车位</template>
+        <div class="text-3xl font-bold text-purple-600">{{ availableCount }}</div>
+      </el-card>
+    </div>
+
+    <el-card>
+      <template #header>
+        <div class="flex justify-between items-center">
+          <span class="font-bold">车位信息</span>
+          <div class="text-sm text-gray-500">总数：{{ spaces.length }}，占用：{{ occupiedCount }}，可用：{{ availableCount }}</div>
+        </div>
+      </template>
+      <el-table :data="spaces" style="width: 100%">
+        <el-table-column prop="code" label="车位编号" width="120" />
+        <el-table-column prop="zone" label="区域" width="120" />
+        <el-table-column prop="floor" label="楼层" width="120" />
+        <el-table-column label="状态" width="140">
+          <template #default="scope">
+            <el-tag :type="scope.row.status === 'available' ? 'success' : scope.row.status === 'occupied' ? 'danger' : 'info'">
+              {{ scope.row.status }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="type" label="类型" width="140" />
+        <el-table-column label="充电桩" width="120">
+          <template #default="scope">
+            <el-tag :type="scope.row.hasCharger ? 'success' : 'info'">{{ scope.row.hasCharger ? '有' : '无' }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import MapContainer from '@/components/common/MapContainer.vue'
+import { getParkingLot, getParkingSpacesPage } from '@/api/parking'
+import { getOrdersPage } from '@/api/order'
+import type { ParkingLot, ParkingSpace, Reservation } from '@/types'
+
+const route = useRoute()
+const loading = ref(false)
+const parkingLot = ref<ParkingLot | null>(null)
+const spaces = ref<ParkingSpace[]>([])
+const ordersCount = ref(0)
+const revenue = ref(0)
+const occupiedCount = ref(0)
+const availableCount = ref(0)
+
+const loadData = async () => {
+  const id = Number(route.params.id)
+  if (!id) return
+  
+  loading.value = true
+  try {
+    const res = await getParkingLot(id)
+    if (res.code === 200) {
+      parkingLot.value = res.data
+    }
+
+    const spaceRes = await getParkingSpacesPage({ current: 1, size: 1000 })
+    if (spaceRes.code === 200) {
+      spaces.value = spaceRes.data.records.filter((s: ParkingSpace) => s.lotId === id)
+      occupiedCount.value = spaces.value.filter((s) => s.status === 'occupied' || s.status === 'reserved').length
+      availableCount.value = spaces.value.filter((s) => s.status === 'available').length
+    }
+
+    const orderRes = await getOrdersPage({ current: 1, size: 200 })
+    if (orderRes.code === 200) {
+      const lotOrders: Reservation[] = orderRes.data.records.filter((o: Reservation) => o.lotId === id)
+      ordersCount.value = lotOrders.length
+      revenue.value = lotOrders
+        .filter((o) => o.status === 'PAID' || o.status === 'completed')
+        .reduce((sum, o) => sum + (o.payAmount || 0), 0)
+    }
+  } catch (error) {
+    console.error(error)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadData()
+})
 </script>

@@ -23,8 +23,6 @@
               <span>停车场管理</span>
             </template>
             <el-menu-item index="/parking/list">停车场列表</el-menu-item>
-            <el-menu-item index="/parking/spaces">车位管理</el-menu-item>
-            <el-menu-item index="/parking/rules">计费规则</el-menu-item>
           </el-sub-menu>
           <el-menu-item index="/orders">
             <el-icon><List /></el-icon>
@@ -34,14 +32,23 @@
             <el-icon><User /></el-icon>
             <span>用户管理</span>
           </el-menu-item>
-          <el-menu-item index="/marketing">
-            <el-icon><Present /></el-icon>
-            <span>营销管理</span>
-          </el-menu-item>
-          <el-menu-item index="/system">
-            <el-icon><Setting /></el-icon>
-            <span>系统设置</span>
-          </el-menu-item>
+          <el-sub-menu index="/marketing">
+            <template #title>
+              <el-icon><Present /></el-icon>
+              <span>营销管理</span>
+            </template>
+            <el-menu-item index="/marketing/coupons">优惠券</el-menu-item>
+            <el-menu-item index="/marketing/rules">计费规则</el-menu-item>
+          </el-sub-menu>
+          <el-sub-menu index="/system">
+            <template #title>
+              <el-icon><Setting /></el-icon>
+              <span>系统设置</span>
+            </template>
+            <el-menu-item index="/system/roles">角色权限</el-menu-item>
+            <el-menu-item index="/system/operators">运营商</el-menu-item>
+            <el-menu-item index="/system/audit">审计日志</el-menu-item>
+          </el-sub-menu>
         </el-menu>
       </el-aside>
       <el-container>
@@ -80,12 +87,16 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/stores/user'
 import { Odometer, Location, List, User, Present, Setting, ArrowDown } from '@element-plus/icons-vue'
 
 const router = useRouter()
+const userStore = useUserStore()
 
-const handleLogout = () => {
-  // TODO: Clear token
+const handleLogout = async () => {
+  await userStore.logout()
+  ElMessage.success('已退出登录')
   router.push('/login')
 }
 </script>
