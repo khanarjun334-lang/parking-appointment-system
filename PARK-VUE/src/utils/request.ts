@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { type AxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 
@@ -7,11 +7,18 @@ const service = axios.create({
   timeout: 5000
 })
 
+type AppAxiosRequestConfig = AxiosRequestConfig & {
+  showSuccess?: boolean
+  successMessage?: string
+  showError?: boolean
+}
+
 // Request interceptor
 service.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token')
     if (token) {
+      config.headers['satoken'] = token
       config.headers['Authorization'] = `Bearer ${token}`
     }
     return config
@@ -25,8 +32,28 @@ service.interceptors.request.use(
 service.interceptors.response.use(
   (response) => {
     const res = response.data
-    // Adjust condition based on your backend response structure
-    // e.g. if (res.code !== 200) { ... }
+    const cfg = response.config as AppAxiosRequestConfig
+    if (res && typeof res === 'object' && 'code' in res) {
+      if (res.code !== 200) {
+        if (res.code === 401) {
+          ElMessage.error(res.message || '未授权，请重新登录')
+          localStorage.removeItem('token')
+          router.push('/login')
+          return Promise.reject(new Error(res.message || '未授权'))
+        }
+        if (res.code === 403) {
+          ElMessage.error(res.message || '禁止访问，您没有权限')
+          return Promise.reject(new Error(res.message || '禁止访问'))
+        }
+        if (cfg.showError !== false) {
+          ElMessage.error(res.message || '操作失败')
+        }
+        return Promise.reject(new Error(res.message || '操作失败'))
+      }
+      if (cfg.showSuccess) {
+        ElMessage.success(cfg.successMessage || '操作成功')
+      }
+    }
     return res
   },
   (error) => {
@@ -56,4 +83,8 @@ service.interceptors.response.use(
   }
 )
 
-export default service
+function request<T>(config: AppAxiosRequestConfig) {
+  return service.request<any, T>(config as AxiosRequestConfig)
+}
+
+export default request

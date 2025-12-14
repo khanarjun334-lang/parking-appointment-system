@@ -15,7 +15,7 @@
 - 缓存：`Redis`（短信验证码、并发控制预留）
 - 消息：`RabbitMQ`（订单超时取消、状态同步预留）
 - 工具：`Hutool`（HTTP/JSON/工具集）
-- 前端（规划）：
+- 前端：
   - C端：微信小程序或 `Uni-app`
   - 管理端：`Vue.js + Element UI`
 
