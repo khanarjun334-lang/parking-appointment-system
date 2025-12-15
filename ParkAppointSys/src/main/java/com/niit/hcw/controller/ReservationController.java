@@ -1,27 +1,62 @@
 package com.niit.hcw.controller;
 
 import com.niit.hcw.common.BaseController;
-import com.niit.hcw.entity.Reservation;
-import com.niit.hcw.service.ReservationService;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.Operation;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
 import com.niit.hcw.common.Result;
 import com.niit.hcw.dto.ReservationCreateRequest;
+import com.niit.hcw.entity.Reservation;
+import com.niit.hcw.service.ReservationService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import javax.servlet.http.HttpServletRequest;
 
 @RestController
 @Tag(name = "ReservationController-预约接口", description = "停车预约管理")
 @RequestMapping("/reservations")
 public class ReservationController extends BaseController<ReservationService, Reservation> {
+    @Override
+    @GetMapping("/page")
+    @Operation(summary = "分页查询", description = "支持按订单号、车牌号、状态搜索")
+    public Result<IPage<Reservation>> page(
+            @RequestParam(defaultValue = "1") @Parameter(description = "当前页码") Integer current,
+            @RequestParam(defaultValue = "10") @Parameter(description = "每页条数") Integer size) {
+        String orderNo = null;
+        String vehiclePlate = null;
+        String status = null;
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs != null) {
+            HttpServletRequest request = attrs.getRequest();
+            orderNo = request.getParameter("orderNo");
+            vehiclePlate = request.getParameter("vehiclePlate");
+            status = request.getParameter("status");
+        }
+        LambdaQueryWrapper<Reservation> qw = new LambdaQueryWrapper<>();
+        if (orderNo != null && !orderNo.trim().isEmpty()) {
+            qw.like(Reservation::getOrderNo, orderNo.trim());
+        }
+        if (vehiclePlate != null && !vehiclePlate.trim().isEmpty()) {
+            qw.like(Reservation::getVehiclePlate, vehiclePlate.trim());
+        }
+        if (status != null && !status.trim().isEmpty()) {
+            qw.eq(Reservation::getStatus, status.trim());
+        }
+        IPage<Reservation> page = service.page(new Page<>(current, size), qw);
+        return Result.success(page);
+    }
     @PostMapping("/place-order")
     @Operation(summary = "预约下单", description = "选择停车场/时段，自动分配车位并生成订单")
     public Result<Reservation> placeOrder(@RequestBody @Validated ReservationCreateRequest req) {
