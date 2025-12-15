@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 import type { Reservation, PageResult, ApiResponse } from '@/types'
 
-export const getOrdersPage = (params: { current: number; size: number }) => {
+export const getOrdersPage = (params: { current: number; size: number; orderNo?: string; vehiclePlate?: string; status?: string }) => {
   return request<ApiResponse<PageResult<Reservation>>>({
     url: '/reservations/page',
     method: 'get',
@@ -29,5 +29,12 @@ export const placeOrder = (data: any) => {
     url: '/reservations/place-order',
     method: 'post',
     data
+  })
+}
+
+export const deleteOrder = (id: number) => {
+  return request<ApiResponse<boolean>>({
+    url: `/reservations/${id}`,
+    method: 'delete'
   })
 }

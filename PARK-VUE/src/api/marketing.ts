@@ -26,7 +26,7 @@ export const getMyCoupons = () => {
 }
 
 // Coupons
-export const getCouponsPage = (params: { current: number; size: number }) => {
+export const getCouponsPage = (params: { current: number; size: number; name?: string; type?: string; status?: number }) => {
   return request<ApiResponse<PageResult<Coupon>>>({
     url: '/coupons/page',
     method: 'get',
@@ -90,7 +90,7 @@ export const deletePricingRule = (id: number) => {
 }
 
 // Pricing Rule Items (Child)
-export const getPricingRuleItemsPage = (params: { current: number; size: number }) => {
+export const getPricingRuleItemsPage = (params: { current: number; size: number; ruleId?: number; dayType?: string }) => {
   return request<ApiResponse<PageResult<PricingRuleItem>>>({
     url: '/pricing-rule-items/page',
     method: 'get',

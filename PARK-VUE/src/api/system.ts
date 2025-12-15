@@ -72,11 +72,52 @@ export const deletePermission = (id: number) => {
   })
 }
 
+export const getPermissionsList = () => {
+  return request<ApiResponse<Permission[]>>({
+    url: '/permissions/list',
+    method: 'get'
+  })
+}
+
+export const getRolePermissionIds = (roleId: number) => {
+  return request<ApiResponse<number[]>>({
+    url: `/role-permissions/by-role/${roleId}`,
+    method: 'get'
+  })
+}
+
+export const assignPermissionsToRole = (roleId: number, permissionIds: number[]) => {
+  return request<ApiResponse<boolean>>({
+    url: `/role-permissions/by-role/${roleId}`,
+    method: 'put',
+    data: permissionIds,
+    showSuccess: true,
+    successMessage: '权限已更新'
+  })
+}
+
 // User Roles
 export const assignRoleToUser = (userId: number, roleId: number) => {
   return request<ApiResponse<UserRole>>({
     url: `/users/${userId}/roles/${roleId}`,
     method: 'post'
+  })
+}
+
+export const getUserRoleIds = (userId: number) => {
+  return request<ApiResponse<number[]>>({
+    url: `/user-roles/by-user/${userId}`,
+    method: 'get'
+  })
+}
+
+export const assignRolesToUser = (userId: number, roleIds: number[]) => {
+  return request<ApiResponse<boolean>>({
+    url: `/user-roles/by-user/${userId}`,
+    method: 'put',
+    data: roleIds,
+    showSuccess: true,
+    successMessage: '角色已更新'
   })
 }
 
@@ -120,10 +161,17 @@ export const deleteOperator = (id: number) => {
 }
 
 // Audit Logs
-export const getAuditLogsPage = (params: { current: number; size: number }) => {
+export const getAuditLogsPage = (params: { current: number; size: number; operatorId?: number; action?: string; target?: string; ipAddress?: string }) => {
   return request<ApiResponse<PageResult<AuditLog>>>({
     url: '/audit-logs/page',
     method: 'get',
     params
+  })
+}
+
+export const deleteAuditLog = (id: number) => {
+  return request<ApiResponse<boolean>>({
+    url: `/audit-logs/${id}`,
+    method: 'delete'
   })
 }

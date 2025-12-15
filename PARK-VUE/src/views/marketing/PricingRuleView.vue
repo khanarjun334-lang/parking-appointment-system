@@ -1,11 +1,37 @@
 <template>
   <div>
-    <h2 class="text-2xl font-bold mb-4">计费规则明细</h2>
-    <div class="mb-4">
-      <el-button type="primary" @click="handleCreate">新增明细</el-button>
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-2xl font-bold">计费规则明细</h2>
+      <div class="space-x-2">
+        <el-button type="success" @click="handleExport">导出 Excel</el-button>
+        <el-button @click="triggerImport">导入 Excel</el-button>
+        <input ref="fileInputRef" type="file" accept=".xlsx,.xls" class="hidden" @change="onFileChange" />
+        <el-button type="danger" :disabled="selectedRows.length === 0" @click="handleBatchDelete">批量删除</el-button>
+        <el-button type="primary" @click="handleCreate">新增明细</el-button>
+      </div>
     </div>
+    <el-card class="mb-4">
+      <el-form :inline="true" :model="searchForm">
+        <el-form-item label="规则ID">
+          <el-input v-model="searchForm.ruleId" placeholder="规则ID" clearable />
+        </el-form-item>
+        <el-form-item label="日期类型">
+          <el-select v-model="searchForm.dayType" placeholder="日期类型" clearable>
+            <el-option label="全部" value="all" />
+            <el-option label="工作日" value="workday" />
+            <el-option label="周末" value="weekend" />
+            <el-option label="节假日" value="holiday" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="loadData">搜索</el-button>
+          <el-button @click="resetSearch">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
     <el-card>
-      <el-table :data="tableData" v-loading="loading">
+      <el-table :data="tableData" v-loading="loading" @selection-change="onSelectionChange">
+        <el-table-column type="selection" width="50" />
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="ruleId" label="规则ID" />
         <el-table-column prop="dayType" label="日期类型" />
@@ -66,6 +92,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import * as XLSX from 'xlsx'
+import { saveAs } from 'file-saver'
 import { getPricingRuleItemsPage, createPricingRuleItem, updatePricingRuleItem, deletePricingRuleItem } from '@/api/marketing'
 import type { PricingRuleItem } from '@/types'
 import { ElMessage } from 'element-plus'
@@ -75,6 +103,9 @@ const tableData = ref<PricingRuleItem[]>([])
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const form = ref<Partial<PricingRuleItem>>({})
+const selectedRows = ref<PricingRuleItem[]>([])
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const searchForm = ref<{ ruleId?: number | string; dayType?: string }>({})
 
 const formatTime = (t: any) => {
   if (!t) return ''
@@ -93,7 +124,10 @@ const toTimeObj = (s: string) => {
 const loadData = async () => {
   loading.value = true
   try {
-    const res = await getPricingRuleItemsPage({ current: 1, size: 100 })
+    const params: any = { current: 1, size: 100 }
+    if (searchForm.value.ruleId) params.ruleId = Number(searchForm.value.ruleId)
+    if (searchForm.value.dayType) params.dayType = searchForm.value.dayType
+    const res = await getPricingRuleItemsPage(params)
     if (res.code === 200) {
       tableData.value = res.data.records
     }
@@ -102,6 +136,14 @@ const loadData = async () => {
   }
 }
 
+const resetSearch = () => {
+  searchForm.value = {}
+  loadData()
+}
+
+const onSelectionChange = (rows: PricingRuleItem[]) => {
+  selectedRows.value = rows
+}
 const handleCreate = () => {
   isEdit.value = false
   form.value = { dayType: 'all', startHour: '00:00:00', endHour: '23:59:59', priceMultiplier: 1 }
@@ -141,6 +183,74 @@ const handleSubmit = async () => {
     dialogVisible.value = false
     loadData()
   } catch (e) {}
+}
+
+const handleBatchDelete = async () => {
+  for (const row of selectedRows.value) {
+    try {
+      await deletePricingRuleItem(row.id)
+    } catch (e) {}
+  }
+  ElMessage.success('删除成功')
+  loadData()
+}
+
+const handleExport = () => {
+  const data = tableData.value.map((x) => ({
+    ID: x.id,
+    规则ID: x.ruleId,
+    日期类型: x.dayType,
+    开始时段: formatTime(x.startHour),
+    结束时段: formatTime(x.endHour),
+    价格倍率: x.priceMultiplier
+  }))
+  const ws = XLSX.utils.json_to_sheet(data)
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, 'PricingRuleItems')
+  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
+  saveAs(new Blob([wbout], { type: 'application/octet-stream' }), 'pricing-rule-items.xlsx')
+}
+
+const triggerImport = () => {
+  fileInputRef.value?.click()
+}
+
+const onFileChange = async (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  try {
+    const data = await file.arrayBuffer()
+    const wb = XLSX.read(data, { type: 'array' })
+    const sheetName = wb.SheetNames && wb.SheetNames.length > 0 ? wb.SheetNames[0] : ''
+    if (!sheetName) {
+      ElMessage.warning('未找到工作表')
+      return
+    }
+    const ws = wb.Sheets[sheetName]
+    const list = XLSX.utils.sheet_to_json(ws || {}) as Array<Partial<PricingRuleItem>>
+    if (list.length === 0) {
+      ElMessage.warning('文件中没有数据')
+      return
+    }
+    for (const item of list) {
+      const payload: Partial<PricingRuleItem> = {
+        ruleId: typeof item.ruleId === 'number' ? item.ruleId : Number(item.ruleId || 0),
+        dayType: (item.dayType as any) || 'all',
+        startHour: typeof item.startHour === 'string' ? item.startHour : formatTime(item.startHour),
+        endHour: typeof item.endHour === 'string' ? item.endHour : formatTime(item.endHour),
+        priceMultiplier: typeof item.priceMultiplier === 'number' ? item.priceMultiplier : Number(item.priceMultiplier || 1)
+      }
+      try {
+        await createPricingRuleItem(payload)
+      } catch (e) {}
+    }
+    ElMessage.success('导入完成')
+    ;(e.target as HTMLInputElement).value = ''
+    loadData()
+  } catch (err) {
+    console.error(err)
+    ElMessage.error('导入失败')
+  }
 }
 
 onMounted(loadData)

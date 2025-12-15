@@ -35,6 +35,7 @@
         <el-table-column label="操作" width="200">
           <template #default="scope">
             <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
+            <el-button size="small" type="primary" @click="openPermDialog(scope.row)">分配权限</el-button>
             <el-popconfirm title="确定删除吗？" @confirm="handleDelete(scope.row.id)">
               <template #reference>
                 <el-button size="small" type="danger">删除</el-button>
@@ -73,13 +74,27 @@
         <el-button type="primary" @click="handleSubmit">确定</el-button>
       </template>
     </el-dialog>
+    <el-dialog v-model="permDialogVisible" title="分配权限" width="600px">
+      <div class="mb-2 text-gray-500">选择该角色可用的权限</div>
+      <el-transfer
+        v-model="selectedPermissionIds"
+        :data="permissionOptions"
+        filterable
+        :props="{ key: 'key', label: 'label' }"
+        :titles="['未分配', '已分配']"
+      />
+      <template #footer>
+        <el-button @click="permDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitPermAssign">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { getRolesPage, getRolesList, createRole, updateRole, deleteRole } from '@/api/system'
-import type { Role } from '@/types'
+import { getRolesPage, getRolesList, createRole, updateRole, deleteRole, getPermissionsList, getRolePermissionIds, assignPermissionsToRole } from '@/api/system'
+import type { Role, Permission } from '@/types'
 import { ElMessage } from 'element-plus'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
@@ -97,6 +112,11 @@ const fileInputRef = ref<HTMLInputElement>()
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const form = ref<Partial<Role>>({})
+const permDialogVisible = ref(false)
+const currentRoleId = ref<number | null>(null)
+const permissionList = ref<Permission[]>([])
+const permissionOptions = ref<Array<{ key: number; label: string }>>([])
+const selectedPermissionIds = ref<number[]>([])
 
 const loadData = async () => {
   loading.value = true
@@ -248,6 +268,32 @@ const onFileChange = async (e: Event) => {
     console.error(err)
     ElMessage.error('导入失败')
   }
+}
+
+const openPermDialog = async (row: Role) => {
+  currentRoleId.value = row.id
+  const allRes = await getPermissionsList()
+  if (allRes.code === 200) {
+    permissionList.value = allRes.data
+    permissionOptions.value = permissionList.value.map(p => ({ key: p.id, label: `${p.code} (${p.name || ''})` }))
+  } else {
+    permissionList.value = []
+    permissionOptions.value = []
+  }
+  const selRes = await getRolePermissionIds(row.id)
+  if (selRes.code === 200) {
+    selectedPermissionIds.value = selRes.data || []
+  } else {
+    selectedPermissionIds.value = []
+  }
+  permDialogVisible.value = true
+}
+
+const submitPermAssign = async () => {
+  if (!currentRoleId.value) return
+  await assignPermissionsToRole(currentRoleId.value, selectedPermissionIds.value)
+  ElMessage.success('权限已更新')
+  permDialogVisible.value = false
 }
 
 onMounted(loadData)

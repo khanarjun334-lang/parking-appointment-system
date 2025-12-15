@@ -48,10 +48,10 @@
             </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="注册时间" />
-        <el-table-column label="操作" width="160">
+        <el-table-column label="操作" width="280">
           <template #default="scope">
-            <el-button size="small" type="primary" @click="handleEnable(scope.row)">启用</el-button>
-            <el-button size="small" type="info" @click="handleDisable(scope.row)">禁用</el-button>
+            <el-button size="small" type="primary" @click="openEdit(scope.row)">编辑</el-button>
+            <el-button size="small" @click="openRoleDialog(scope.row)">分配角色</el-button>
             <el-popconfirm title="确定删除吗？" @confirm="handleDelete(scope.row.id)">
               <template #reference>
                 <el-button size="small" type="danger">删除</el-button>
@@ -72,13 +72,53 @@
         />
       </div>
     </el-card>
+    <el-dialog v-model="editDialogVisible" title="编辑用户" width="600px">
+      <el-form :model="editForm" label-width="100px">
+        <el-form-item label="用户名">
+          <el-input v-model="editForm.username" disabled />
+        </el-form-item>
+        <el-form-item label="手机号">
+          <el-input v-model="editForm.mobile" />
+        </el-form-item>
+        <el-form-item label="昵称">
+          <el-input v-model="editForm.nickname" />
+        </el-form-item>
+        <el-form-item label="余额">
+          <el-input-number v-model="editForm.balance" :precision="2" />
+        </el-form-item>
+        <el-form-item label="信用分">
+          <el-input-number v-model="editForm.score" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-switch v-model="editForm.status" :active-value="1" :inactive-value="0" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitEdit">确定</el-button>
+      </template>
+    </el-dialog>
+    <el-dialog v-model="roleDialogVisible" title="分配角色" width="600px">
+      <el-transfer
+        v-model="selectedRoleIds"
+        :data="roleOptions"
+        filterable
+        :props="{ key: 'key', label: 'label' }"
+        :titles="['未分配', '已分配']"
+      />
+      <template #footer>
+        <el-button @click="roleDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitRoleAssign">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { getUsers, getUsersList, updateUser, deleteUser, register } from '@/api/user'
-import type { User } from '@/types'
+import { getRolesList, getUserRoleIds, assignRolesToUser } from '@/api/system'
+import type { User, Role } from '@/types'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { ElMessage } from 'element-plus'
@@ -246,4 +286,57 @@ const onFileChange = async (e: Event) => {
 onMounted(() => {
   loadData()
 })
+
+// 编辑弹窗
+const editDialogVisible = ref(false)
+const editForm = ref<Partial<User>>({})
+const roleDialogVisible = ref(false)
+const currentUserId = ref<number | null>(null)
+const allRoles = ref<Role[]>([])
+const roleOptions = ref<Array<{ key: number; label: string }>>([])
+const selectedRoleIds = ref<number[]>([])
+const openEdit = (row: User) => {
+  editForm.value = {
+    id: row.id,
+    username: row.username,
+    mobile: row.mobile,
+    nickname: row.nickname,
+    balance: row.balance,
+    score: row.score,
+    status: row.status
+  }
+  editDialogVisible.value = true
+}
+const submitEdit = async () => {
+  await updateUser(editForm.value)
+  ElMessage.success('保存成功')
+  editDialogVisible.value = false
+  loadData()
+}
+
+const openRoleDialog = async (row: User) => {
+  currentUserId.value = row.id
+  const res = await getRolesList()
+  if (res.code === 200) {
+    allRoles.value = res.data
+    roleOptions.value = allRoles.value.map(r => ({ key: r.id, label: `${r.code} (${r.name || ''})` }))
+  } else {
+    allRoles.value = []
+    roleOptions.value = []
+  }
+  const sel = await getUserRoleIds(row.id)
+  if (sel.code === 200) {
+    selectedRoleIds.value = sel.data || []
+  } else {
+    selectedRoleIds.value = []
+  }
+  roleDialogVisible.value = true
+}
+
+const submitRoleAssign = async () => {
+  if (!currentUserId.value) return
+  await assignRolesToUser(currentUserId.value, selectedRoleIds.value)
+  ElMessage.success('角色已更新')
+  roleDialogVisible.value = false
+}
 </script>
