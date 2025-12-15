@@ -24,6 +24,14 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import javax.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.stream.Collectors;
+import com.niit.hcw.entity.Role;
+import com.niit.hcw.entity.UserRole;
+import com.niit.hcw.service.UserRoleService;
+import com.niit.hcw.service.RoleService;
+import com.niit.hcw.service.OperatorService;
+import com.niit.hcw.entity.Operator;
 
 @RestController
 @Tag(name = "UserController-用户接口", description = "用户注册、登录、角色分配等功能")
@@ -32,6 +40,12 @@ public class UserController extends BaseController<UserService, User> {
 
     @Autowired
     private SmsService smsService;
+    @Autowired
+    private UserRoleService userRoleService;
+    @Autowired
+    private RoleService roleService;
+    @Autowired
+    private OperatorService operatorService;
 
     @PostMapping("/send-code")
     @Operation(summary = "发送短信验证码", description = "向指定手机号发送登录验证码")
@@ -75,6 +89,26 @@ public class UserController extends BaseController<UserService, User> {
         StpUtil.logout();
         return Result.success();
     }
+    
+    @GetMapping("/me")
+    @Operation(summary = "当前用户信息", description = "返回当前登录用户及其角色列表")
+    public Result<User> me() {
+        StpUtil.checkLogin();
+        Long userId = StpUtil.getLoginIdAsLong();
+        User u = service.getById(userId);
+        if (u == null) {
+            throw new BusinessException(ResultCode.USER_NOT_EXIST);
+        }
+        java.util.List<UserRole> urs = userRoleService.list(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, userId));
+        if (!urs.isEmpty()) {
+            java.util.List<Long> roleIds = urs.stream().map(UserRole::getRoleId).collect(java.util.stream.Collectors.toList());
+            java.util.List<Role> roles = roleService.listByIds(roleIds);
+            u.setRoles(roles);
+        } else {
+            u.setRoles(java.util.Collections.emptyList());
+        }
+        return Result.success(u);
+    }
 
     @PostMapping("/{userId}/roles/{roleId}")
     @SaCheckPermission("user:assign:role")
@@ -85,9 +119,45 @@ public class UserController extends BaseController<UserService, User> {
         return Result.success();
     }
 
+    @PutMapping("/{userId}/operator/{operatorId}")
+    @Operation(summary = "绑定运营商", description = "将用户绑定到指定运营商，仅管理员可用")
+    public Result<Void> bindOperator(@PathVariable Long userId, @PathVariable Long operatorId) {
+        StpUtil.checkLogin();
+        if (!StpUtil.hasRole("admin")) {
+            throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN);
+        }
+        User u = service.getById(userId);
+        if (u == null) {
+            throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.USER_NOT_EXIST);
+        }
+        Operator op = operatorService.getById(operatorId);
+        if (op == null) {
+            throw new com.niit.hcw.exception.BusinessException("运营商不存在");
+        }
+        u.setOperatorId(operatorId);
+        service.updateById(u);
+        return Result.success();
+    }
+
+    @DeleteMapping("/{userId}/operator")
+    @Operation(summary = "解绑运营商", description = "取消用户绑定的运营商，仅管理员可用")
+    public Result<Void> unbindOperator(@PathVariable Long userId) {
+        StpUtil.checkLogin();
+        if (!StpUtil.hasRole("admin")) {
+            throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN);
+        }
+        User u = service.getById(userId);
+        if (u == null) {
+            throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.USER_NOT_EXIST);
+        }
+        u.setOperatorId(null);
+        service.updateById(u);
+        return Result.success();
+    }
+
     @Override
     @GetMapping("/page")
-    @Operation(summary = "分页查询", description = "支持按用户名、手机号、状态搜索")
+    @Operation(summary = "分页查询", description = "支持按用户名、手机号、状态搜索，并返回用户角色")
     public Result<IPage<User>> page(
             @RequestParam(defaultValue = "1") @Parameter(description = "当前页码") Integer current,
             @RequestParam(defaultValue = "10") @Parameter(description = "每页条数") Integer size) {
@@ -115,6 +185,18 @@ public class UserController extends BaseController<UserService, User> {
             } catch (NumberFormatException ignored) {}
         }
         IPage<User> page = service.page(new Page<>(current, size), qw);
+        List<User> records = page.getRecords().stream().map(u -> {
+            List<UserRole> urs = userRoleService.list(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, u.getId()));
+            if (!urs.isEmpty()) {
+                List<Long> roleIds = urs.stream().map(UserRole::getRoleId).collect(Collectors.toList());
+                List<Role> roles = roleService.listByIds(roleIds);
+                u.setRoles(roles);
+            } else {
+                u.setRoles(java.util.Collections.emptyList());
+            }
+            return u;
+        }).collect(Collectors.toList());
+        page.setRecords(records);
         return Result.success(page);
     }
 }

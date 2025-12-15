@@ -12,4 +12,7 @@ public class Role extends BaseEntity {
     private String code;
     private String name;
     private String description;
+    
+    @com.baomidou.mybatisplus.annotation.TableField(exist = false)
+    private java.util.List<String> permissionGroups;
 }

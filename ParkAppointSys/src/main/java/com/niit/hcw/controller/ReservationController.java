@@ -23,11 +23,28 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import javax.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.niit.hcw.service.ParkingLotService;
+import com.niit.hcw.service.UserService;
+import com.niit.hcw.entity.ParkingLot;
+import com.niit.hcw.entity.User;
+import com.niit.hcw.entity.OperatorParkingLot;
+import com.niit.hcw.service.OperatorParkingLotService;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.HashSet;
 
 @RestController
 @Tag(name = "ReservationController-预约接口", description = "停车预约管理")
 @RequestMapping("/reservations")
 public class ReservationController extends BaseController<ReservationService, Reservation> {
+    @Autowired
+    private ParkingLotService parkingLotService;
+    @Autowired
+    private UserService userService;
+    @Autowired
+    private OperatorParkingLotService operatorParkingLotService;
     @Override
     @GetMapping("/page")
     @Operation(summary = "分页查询", description = "支持按订单号、车牌号、状态搜索")
@@ -37,12 +54,14 @@ public class ReservationController extends BaseController<ReservationService, Re
         String orderNo = null;
         String vehiclePlate = null;
         String status = null;
+        String lotIdStr = null;
         ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attrs != null) {
             HttpServletRequest request = attrs.getRequest();
             orderNo = request.getParameter("orderNo");
             vehiclePlate = request.getParameter("vehiclePlate");
             status = request.getParameter("status");
+            lotIdStr = request.getParameter("lotId");
         }
         LambdaQueryWrapper<Reservation> qw = new LambdaQueryWrapper<>();
         if (orderNo != null && !orderNo.trim().isEmpty()) {
@@ -53,6 +72,31 @@ public class ReservationController extends BaseController<ReservationService, Re
         }
         if (status != null && !status.trim().isEmpty()) {
             qw.eq(Reservation::getStatus, status.trim());
+        }
+        if (lotIdStr != null && !lotIdStr.trim().isEmpty()) {
+            try {
+                Long lotId = Long.parseLong(lotIdStr.trim());
+                qw.eq(Reservation::getLotId, lotId);
+            } catch (NumberFormatException ignored) {}
+        }
+        if (StpUtil.hasRole("operator")) {
+            Long userId = StpUtil.getLoginIdAsLong();
+            User u = userService.getById(userId);
+            if (u != null && u.getOperatorId() != null) {
+                List<Long> mappedIds = operatorParkingLotService.list(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<OperatorParkingLot>()
+                        .eq(OperatorParkingLot::getOperatorId, u.getOperatorId()))
+                        .stream().map(OperatorParkingLot::getLotId).collect(Collectors.toList());
+                List<ParkingLot> ownedLots = parkingLotService.list(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ParkingLot>().eq(ParkingLot::getOperatorId, u.getOperatorId()));
+                Set<Long> unionIds = new HashSet<>(mappedIds);
+                unionIds.addAll(ownedLots.stream().map(ParkingLot::getId).collect(Collectors.toSet()));
+                if (!unionIds.isEmpty()) {
+                    qw.in(Reservation::getLotId, unionIds);
+                } else {
+                    qw.eq(Reservation::getLotId, -1L);
+                }
+            } else {
+                qw.eq(Reservation::getLotId, -1L);
+            }
         }
         IPage<Reservation> page = service.page(new Page<>(current, size), qw);
         return Result.success(page);

@@ -25,7 +25,22 @@ public class PermissionController extends BaseController<PermissionService, Perm
     public Result<IPage<Permission>> page(
             @RequestParam(defaultValue = "1") @Parameter(description = "当前页码") Integer current,
             @RequestParam(defaultValue = "10") @Parameter(description = "每页条数") Integer size) {
-        return Result.success(service.page(new Page<>(current, size)));
+        String code = null;
+        String name = null;
+        org.springframework.web.context.request.ServletRequestAttributes attrs = (org.springframework.web.context.request.ServletRequestAttributes) org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attrs != null) {
+            javax.servlet.http.HttpServletRequest request = attrs.getRequest();
+            code = request.getParameter("code");
+            name = request.getParameter("name");
+        }
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Permission> qw = new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
+        if (code != null && !code.trim().isEmpty()) {
+            qw.like(Permission::getCode, code.trim());
+        }
+        if (name != null && !name.trim().isEmpty()) {
+            qw.like(Permission::getName, name.trim());
+        }
+        return Result.success(service.page(new Page<>(current, size), qw));
     }
 
     @Override

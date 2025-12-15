@@ -56,4 +56,40 @@ public class BaseController<S extends IService<T>, T> {
             @RequestParam(defaultValue = "10") @Parameter(description = "每页条数") Integer size) {
         return Result.success(service.page(new Page<>(current, size)));
     }
+
+    @PostMapping("/batch")
+    @Operation(summary = "批量新增", description = "批量创建记录")
+    public Result<Boolean> saveBatch(@RequestBody java.util.List<T> entities) {
+        return Result.success(service.saveBatch(entities));
+    }
+
+    @DeleteMapping("/batch")
+    @Operation(summary = "批量删除", description = "按ID集合批量删除")
+    public Result<Boolean> removeBatch(@RequestBody java.util.List<Long> ids) {
+        return Result.success(service.removeByIds(ids));
+    }
+
+    @PutMapping("/status")
+    @Operation(summary = "批量更新字段", description = "按ID集合批量更新指定字段值")
+    public Result<Boolean> updateFieldBatch(@RequestBody java.util.Map<String, Object> payload) {
+        Object idsObj = payload.get("ids");
+        String field = String.valueOf(payload.get("field"));
+        Object value = payload.get("value");
+        java.util.List<Long> ids = new java.util.ArrayList<>();
+        if (idsObj instanceof java.util.List) {
+            for (Object o : (java.util.List<?>) idsObj) {
+                if (o == null) continue;
+                if (o instanceof Number) {
+                    ids.add(((Number) o).longValue());
+                } else {
+                    try {
+                        ids.add(Long.parseLong(o.toString()));
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
+        com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<T> uw = new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<>();
+        uw.in("id", ids).set(field, value);
+        return Result.success(service.update(uw));
+    }
 }

@@ -31,6 +31,11 @@ public class User extends FullEntity {
     
     @com.baomidou.mybatisplus.annotation.TableField(exist = false)
     private String registrationCode; // 注册码(用于区分角色)
+    
+    @com.baomidou.mybatisplus.annotation.TableField(exist = false)
+    private java.util.List<Role> roles;
+
+    private Long operatorId;
 
     public interface RegisterGroup {}
     public interface LoginGroup {}

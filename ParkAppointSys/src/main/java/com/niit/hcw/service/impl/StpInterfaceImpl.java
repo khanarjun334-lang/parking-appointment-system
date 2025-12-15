@@ -44,6 +44,39 @@ public class StpInterfaceImpl implements StpInterface {
         
         List<Long> roleIds = userRoles.stream().map(UserRole::getRoleId).collect(Collectors.toList());
 
+        // 管理员角色拥有全部权限
+        List<Role> roles = roleMapper.selectBatchIds(roleIds);
+        boolean isAdmin = roles.stream().anyMatch(r -> "admin".equalsIgnoreCase(r.getCode()));
+        if (isAdmin) {
+            List<Permission> all = permissionMapper.selectList(null);
+            java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+            for (Permission p : all) {
+                String c = p.getCode();
+                set.add(c);
+                int idx = c.indexOf(':');
+                if (idx >= 0) {
+                    set.add(c.replace(":", ""));
+                }
+            }
+            // 兜底：确保关键接口权限码存在
+            set.add("role:page");
+            set.add("role:create");
+            set.add("role:update");
+            set.add("role:delete");
+            set.add("role:get");
+            set.add("role:list");
+            set.add("role:assign:permission");
+            set.add("permission:page");
+            set.add("permission:create");
+            set.add("permission:update");
+            set.add("permission:delete");
+            set.add("permission:get");
+            set.add("permission:list");
+            set.add("user:role:list");
+            set.add("user:assign:role");
+            return new java.util.ArrayList<>(set);
+        }
+
         // 2. 获取角色拥有的权限ID列表
         List<RolePermission> rolePermissions = rolePermissionMapper.selectList(new LambdaQueryWrapper<RolePermission>()
                 .in(RolePermission::getRoleId, roleIds));
@@ -56,7 +89,16 @@ public class StpInterfaceImpl implements StpInterface {
 
         // 3. 获取权限码
         List<Permission> permissions = permissionMapper.selectBatchIds(permissionIds);
-        return permissions.stream().map(Permission::getCode).collect(Collectors.toList());
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        for (Permission p : permissions) {
+            String c = p.getCode();
+            set.add(c);
+            int idx = c.indexOf(':');
+            if (idx >= 0) {
+                set.add(c.replace(":", ""));
+            }
+        }
+        return new java.util.ArrayList<>(set);
     }
 
     /**
