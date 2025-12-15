@@ -40,6 +40,16 @@
         <el-table-column prop="nickname" label="昵称" />
         <el-table-column prop="balance" label="余额" />
         <el-table-column prop="score" label="信用分" />
+        <el-table-column label="角色">
+          <template #default="scope">
+            <template v-if="Array.isArray(scope.row.roles) && scope.row.roles.length > 0">
+              <el-tag v-for="r in scope.row.roles" :key="r.id" class="mr-1" type="info">
+                {{ r.code }}
+              </el-tag>
+            </template>
+            <template v-else>—</template>
+          </template>
+        </el-table-column>
         <el-table-column prop="status" label="状态">
             <template #default="scope">
                 <el-tag :type="scope.row.status === 1 ? 'success' : 'danger'">
@@ -47,11 +57,22 @@
                 </el-tag>
             </template>
         </el-table-column>
+        <el-table-column prop="operatorId" label="所属运营商ID" width="140">
+          <template #default="scope">
+            <span>{{ scope.row.operatorId || '—' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="createdAt" label="注册时间" />
         <el-table-column label="操作" width="280">
           <template #default="scope">
             <el-button size="small" type="primary" @click="openEdit(scope.row)">编辑</el-button>
             <el-button size="small" @click="openRoleDialog(scope.row)">分配角色</el-button>
+            <el-button size="small" @click="openBindOperatorDialog(scope.row)">绑定运营商</el-button>
+            <el-popconfirm title="确定解绑该用户与运营商吗？" @confirm="submitUnbindOperator(scope.row.id)">
+              <template #reference>
+                <el-button size="small" type="warning">解绑运营商</el-button>
+              </template>
+            </el-popconfirm>
             <el-popconfirm title="确定删除吗？" @confirm="handleDelete(scope.row.id)">
               <template #reference>
                 <el-button size="small" type="danger">删除</el-button>
@@ -111,13 +132,26 @@
         <el-button type="primary" @click="submitRoleAssign">保存</el-button>
       </template>
     </el-dialog>
+    <el-dialog v-model="bindOperatorDialogVisible" title="绑定运营商" width="520px">
+      <el-form label-width="120px">
+        <el-form-item label="选择运营商">
+          <el-select v-model="selectedOperatorId" placeholder="请选择运营商" filterable style="width: 320px">
+            <el-option v-for="op in operatorOptions" :key="op.id" :label="op.name" :value="op.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="bindOperatorDialogVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!selectedOperatorId" @click="submitBindOperator">绑定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { getUsers, getUsersList, updateUser, deleteUser, register } from '@/api/user'
-import { getRolesList, getUserRoleIds, assignRolesToUser } from '@/api/system'
+import { getRolesList, getUserRoleIds, assignRolesToUser, batchDelete, batchUpdateStatus, getOperatorsList, assignOperatorToUser, unbindOperatorFromUser } from '@/api/system'
 import type { User, Role } from '@/types'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
@@ -198,7 +232,7 @@ const handleDelete = async (id: number) => {
 
 const handleBatchDelete = async () => {
   if (selectedRows.value.length === 0) return
-  await Promise.all(selectedRows.value.map(r => deleteUser(r.id)))
+  await batchDelete('/users', selectedRows.value.map(r => r.id))
   ElMessage.success('批量删除成功')
   selectedRows.value = []
   loadData()
@@ -206,14 +240,14 @@ const handleBatchDelete = async () => {
 
 const handleBatchEnable = async () => {
   if (selectedRows.value.length === 0) return
-  await Promise.all(selectedRows.value.map(r => updateUser({ id: r.id, status: 1 })))
+  await batchUpdateStatus('/users', selectedRows.value.map(r => r.id), 'status', 1)
   ElMessage.success('批量启用成功')
   loadData()
 }
 
 const handleBatchDisable = async () => {
   if (selectedRows.value.length === 0) return
-  await Promise.all(selectedRows.value.map(r => updateUser({ id: r.id, status: 0 })))
+  await batchUpdateStatus('/users', selectedRows.value.map(r => r.id), 'status', 0)
   ElMessage.success('批量禁用成功')
   loadData()
 }
@@ -338,5 +372,32 @@ const submitRoleAssign = async () => {
   await assignRolesToUser(currentUserId.value, selectedRoleIds.value)
   ElMessage.success('角色已更新')
   roleDialogVisible.value = false
+}
+
+const bindOperatorDialogVisible = ref(false)
+const operatorOptions = ref<any[]>([])
+const selectedOperatorId = ref<number | null>(null)
+const openBindOperatorDialog = async (row: User) => {
+  currentUserId.value = row.id
+  selectedOperatorId.value = null
+  const res = await getOperatorsList()
+  if (res.code === 200) {
+    operatorOptions.value = res.data || []
+  } else {
+    operatorOptions.value = []
+  }
+  bindOperatorDialogVisible.value = true
+}
+const submitBindOperator = async () => {
+  if (!currentUserId.value || !selectedOperatorId.value) return
+  await assignOperatorToUser(currentUserId.value, selectedOperatorId.value)
+  ElMessage.success('绑定运营商成功')
+  bindOperatorDialogVisible.value = false
+  loadData()
+}
+const submitUnbindOperator = async (userId: number) => {
+  await unbindOperatorFromUser(userId)
+  ElMessage.success('已解绑运营商')
+  loadData()
 }
 </script>

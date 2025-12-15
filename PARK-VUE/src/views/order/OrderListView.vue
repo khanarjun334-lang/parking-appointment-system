@@ -16,6 +16,9 @@
         <el-form-item label="车牌号">
           <el-input v-model="searchForm.vehiclePlate" placeholder="车牌号" clearable />
         </el-form-item>
+        <el-form-item label="停车场ID">
+          <el-input v-model="searchForm.lotId" placeholder="停车场ID" clearable />
+        </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="searchForm.status" placeholder="状态" clearable>
             <el-option label="待支付" value="PENDING" />
@@ -69,6 +72,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { getOrdersPage, cancelOrder, deleteOrder } from '@/api/order'
@@ -81,7 +85,8 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 const selectedRows = ref<Reservation[]>([])
-const searchForm = ref<{ orderNo?: string; vehiclePlate?: string; status?: string }>({})
+const route = useRoute()
+const searchForm = ref<{ orderNo?: string; vehiclePlate?: string; status?: string; lotId?: string | number }>({})
 
 const loadData = async () => {
   loading.value = true
@@ -89,6 +94,7 @@ const loadData = async () => {
     const params: any = { current: currentPage.value, size: pageSize.value }
     if (searchForm.value.orderNo) params.orderNo = searchForm.value.orderNo
     if (searchForm.value.vehiclePlate) params.vehiclePlate = searchForm.value.vehiclePlate
+    if (searchForm.value.lotId) params.lotId = Number(searchForm.value.lotId)
     if (searchForm.value.status) params.status = searchForm.value.status
     const res = await getOrdersPage(params)
     if (res.code === 200) {
@@ -103,7 +109,8 @@ const loadData = async () => {
 }
 
 const resetSearch = () => {
-  searchForm.value = {}
+  const lotIdFromQuery = route.query.lotId as string | undefined
+  searchForm.value = lotIdFromQuery ? { lotId: lotIdFromQuery } : {}
   currentPage.value = 1
   loadData()
 }
@@ -185,6 +192,10 @@ const handleExport = () => {
 }
 
 onMounted(() => {
+  const lotIdFromQuery = route.query.lotId as string | undefined
+  if (lotIdFromQuery) {
+    searchForm.value.lotId = lotIdFromQuery
+  }
   loadData()
 })
 </script>

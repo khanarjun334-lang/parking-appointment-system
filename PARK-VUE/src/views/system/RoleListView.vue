@@ -31,6 +31,16 @@
         <el-table-column prop="code" label="角色编码" />
         <el-table-column prop="name" label="角色名称" />
         <el-table-column prop="description" label="描述" />
+        <el-table-column label="权限组">
+          <template #default="scope">
+            <template v-if="Array.isArray(scope.row.permissionGroups) && scope.row.permissionGroups.length > 0">
+              <el-tag v-for="g in scope.row.permissionGroups" :key="g" class="mr-1">
+                {{ g }}
+              </el-tag>
+            </template>
+            <template v-else>—</template>
+          </template>
+        </el-table-column>
         <el-table-column prop="createdAt" label="创建时间" />
         <el-table-column label="操作" width="200">
           <template #default="scope">
@@ -93,7 +103,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { getRolesPage, getRolesList, createRole, updateRole, deleteRole, getPermissionsList, getRolePermissionIds, assignPermissionsToRole } from '@/api/system'
+import { getRolesPage, getRolesList, createRole, updateRole, deleteRole, getPermissionsList, getRolePermissionIds, assignPermissionsToRole, batchDelete, batchSave } from '@/api/system'
 import type { Role, Permission } from '@/types'
 import { ElMessage } from 'element-plus'
 import * as XLSX from 'xlsx'
@@ -196,14 +206,10 @@ const handleSubmit = async () => {
 
 const handleBatchDelete = async () => {
   if (selectedRows.value.length === 0) return
-  try {
-    await Promise.all(selectedRows.value.map(r => deleteRole(r.id)))
-    ElMessage.success('批量删除成功')
-    selectedRows.value = []
-    loadData()
-  } catch (e) {
-    console.error(e)
-  }
+  await batchDelete('/roles', selectedRows.value.map(r => r.id))
+  ElMessage.success('批量删除成功')
+  selectedRows.value = []
+  loadData()
 }
 
 const handleExport = async () => {
@@ -251,15 +257,17 @@ const onFileChange = async (e: Event) => {
       ElMessage.warning('文件中没有数据')
       return
     }
+    const payloads: Partial<Role>[] = []
     for (const item of list) {
       const payload: Partial<Role> = {
         code: item.code || '',
         name: item.name || '',
         description: item.description || ''
       }
-      try {
-        await createRole(payload)
-      } catch (_) {}
+      payloads.push(payload)
+    }
+    if (payloads.length > 0) {
+      await batchSave('/roles', payloads as any)
     }
     ElMessage.success('导入完成')
     ;(e.target as HTMLInputElement).value = ''

@@ -52,7 +52,8 @@ const handleLogin = async () => {
     const success = await userStore.login(form.value)
     if (success) {
       ElMessage.success('登录成功')
-      const redirect = (route.query.redirect as string) || '/dashboard'
+      const defaultPath = userStore.roles.includes('operator') ? '/operator-dashboard' : '/dashboard'
+      const redirect = (route.query.redirect as string) || defaultPath
       router.push(redirect)
     } else {
       ElMessage.error('登录失败')

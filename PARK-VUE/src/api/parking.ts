@@ -111,6 +111,23 @@ export const createParkingSpace = (data: Partial<ParkingSpace>) => {
   })
 }
 
+export const getShareCode = (lotId: number) => {
+  return request<ApiResponse<string>>({
+    url: `/parking-lots/${lotId}/share-code`,
+    method: 'get'
+  })
+}
+
+export const joinByShareCode = (code: string) => {
+  return request<ApiResponse<boolean>>({
+    url: '/parking-lots/join',
+    method: 'post',
+    params: { code },
+    showSuccess: true,
+    successMessage: '已加入共同管理'
+  })
+}
+
 export const updateParkingSpace = (data: Partial<ParkingSpace>) => {
   return request<ApiResponse<boolean>>({
     url: '/parking-spaces',

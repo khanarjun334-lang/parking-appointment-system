@@ -41,7 +41,7 @@ export const deleteRole = (id: number) => {
 }
 
 // Permissions
-export const getPermissionsPage = (params: { current: number; size: number }) => {
+export const getPermissionsPage = (params: { current: number; size: number; code?: string; name?: string }) => {
   return request<ApiResponse<PageResult<Permission>>>({
     url: '/permissions/page',
     method: 'get',
@@ -76,6 +76,36 @@ export const getPermissionsList = () => {
   return request<ApiResponse<Permission[]>>({
     url: '/permissions/list',
     method: 'get'
+  })
+}
+
+export const batchDelete = (basePath: string, ids: number[]) => {
+  return request<ApiResponse<boolean>>({
+    url: `${basePath}/batch`,
+    method: 'delete',
+    data: ids,
+    showSuccess: true,
+    successMessage: '批量删除成功'
+  })
+}
+
+export const batchSave = (basePath: string, list: any[]) => {
+  return request<ApiResponse<boolean>>({
+    url: `${basePath}/batch`,
+    method: 'post',
+    data: list,
+    showSuccess: true,
+    successMessage: '批量导入成功'
+  })
+}
+
+export const batchUpdateStatus = (basePath: string, ids: number[], field: string, value: any) => {
+  return request<ApiResponse<boolean>>({
+    url: `${basePath}/status`,
+    method: 'put',
+    data: { ids, field, value },
+    showSuccess: true,
+    successMessage: '批量更新成功'
   })
 }
 
@@ -157,6 +187,25 @@ export const deleteOperator = (id: number) => {
   return request<ApiResponse<boolean>>({
     url: `/operators/${id}`,
     method: 'delete'
+  })
+}
+
+// User-Operator Binding
+export const assignOperatorToUser = (userId: number, operatorId: number) => {
+  return request<ApiResponse<void>>({
+    url: `/users/${userId}/operator/${operatorId}`,
+    method: 'put',
+    showSuccess: true,
+    successMessage: '绑定运营商成功'
+  })
+}
+
+export const unbindOperatorFromUser = (userId: number) => {
+  return request<ApiResponse<void>>({
+    url: `/users/${userId}/operator`,
+    method: 'delete',
+    showSuccess: true,
+    successMessage: '已解绑运营商'
   })
 }
 

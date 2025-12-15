@@ -32,7 +32,10 @@
           <el-input v-model="form.tags" placeholder="逗号分隔，例如: 室内,充电桩" />
         </el-form-item>
         <el-form-item label="状态" prop="enabled">
-          <el-switch v-model="form.enabled" :active-value="1" :inactive-value="0" active-text="营业" inactive-text="停业" />
+          <el-switch v-model="form.enabled" :active-value="1" :inactive-value="0" :disabled="isOperator" active-text="营业" inactive-text="停业" />
+          <template v-if="isOperator">
+            <div class="text-sm text-gray-500 ml-2">运营商创建后为待审核状态</div>
+          </template>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="handleSubmit">保存</el-button>
@@ -50,13 +53,16 @@ import { getParkingLot, createParkingLot, updateParkingLot } from '@/api/parking
 import type { ParkingLot } from '@/types'
 import { ElMessage } from 'element-plus'
 import type { FormInstance } from 'element-plus'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
 const formRef = ref<FormInstance>()
 const loading = ref(false)
+const userStore = useUserStore()
 
 const isEdit = computed(() => !!route.params.id)
+const isOperator = computed(() => userStore.hasRole('operator'))
 
 const form = ref<Partial<ParkingLot>>({
   name: '',

@@ -102,7 +102,7 @@
 import { ref, onMounted } from 'vue'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
-import { getOperatorsPage, getOperatorsList, createOperator, updateOperator, deleteOperator } from '@/api/system'
+import { getOperatorsPage, getOperatorsList, createOperator, updateOperator, deleteOperator, batchDelete, batchSave, batchUpdateStatus } from '@/api/system'
 import type { Operator } from '@/types'
 import { ElMessage } from 'element-plus'
 
@@ -173,7 +173,7 @@ const handleDelete = async (id: number) => {
 
 const handleBatchDelete = async () => {
   if (selectedRows.value.length === 0) return
-  await Promise.all(selectedRows.value.map(r => deleteOperator(r.id)))
+  await batchDelete('/operators', selectedRows.value.map(r => r.id))
   ElMessage.success('批量删除成功')
   selectedRows.value = []
   loadData()
@@ -181,14 +181,14 @@ const handleBatchDelete = async () => {
 
 const handleBatchEnable = async () => {
   if (selectedRows.value.length === 0) return
-  await Promise.all(selectedRows.value.map(r => updateOperator({ id: r.id, status: 1 })))
+  await batchUpdateStatus('/operators', selectedRows.value.map(r => r.id), 'status', 1)
   ElMessage.success('批量启用成功')
   loadData()
 }
 
 const handleBatchDisable = async () => {
   if (selectedRows.value.length === 0) return
-  await Promise.all(selectedRows.value.map(r => updateOperator({ id: r.id, status: 0 })))
+  await batchUpdateStatus('/operators', selectedRows.value.map(r => r.id), 'status', 0)
   ElMessage.success('批量禁用成功')
   loadData()
 }
@@ -255,6 +255,7 @@ const onFileChange = async (e: Event) => {
       ElMessage.warning('文件中没有数据')
       return
     }
+    const payloads: Partial<Operator>[] = []
     for (const item of list) {
       const payload: Partial<Operator> = {
         name: item.name || '',
@@ -263,9 +264,10 @@ const onFileChange = async (e: Event) => {
         email: item.email || '',
         status: item.status ?? 1
       }
-      try {
-        await createOperator(payload)
-      } catch (_) {}
+      payloads.push(payload)
+    }
+    if (payloads.length > 0) {
+      await batchSave('/operators', payloads as any)
     }
     ElMessage.success('导入完成')
     ;(e.target as HTMLInputElement).value = ''

@@ -13,9 +13,13 @@
           active-text-color="#409EFF"
           class="border-none flex-1"
         >
-          <el-menu-item index="/dashboard">
+          <el-menu-item v-if="!isOperator" index="/dashboard">
             <el-icon><Odometer /></el-icon>
             <span>控制台</span>
+          </el-menu-item>
+          <el-menu-item v-else index="/operator-dashboard">
+            <el-icon><Odometer /></el-icon>
+            <span>运营看板</span>
           </el-menu-item>
           <el-sub-menu index="/parking">
             <template #title>
@@ -28,11 +32,11 @@
             <el-icon><List /></el-icon>
             <span>订单管理</span>
           </el-menu-item>
-          <el-menu-item index="/users">
+          <el-menu-item v-if="!isOperator" index="/users">
             <el-icon><User /></el-icon>
             <span>用户管理</span>
           </el-menu-item>
-          <el-sub-menu index="/marketing">
+          <el-sub-menu v-if="!isOperator" index="/marketing">
             <template #title>
               <el-icon><Present /></el-icon>
               <span>营销管理</span>
@@ -40,11 +44,19 @@
             <el-menu-item index="/marketing/coupons">优惠券</el-menu-item>
             <el-menu-item index="/marketing/rules">计费规则</el-menu-item>
           </el-sub-menu>
-          <el-sub-menu index="/system">
+          <el-sub-menu v-else index="/marketing">
+            <template #title>
+              <el-icon><Present /></el-icon>
+              <span>营销管理</span>
+            </template>
+            <el-menu-item index="/marketing/rules">计费规则</el-menu-item>
+          </el-sub-menu>
+          <el-sub-menu v-if="!isOperator" index="/system">
             <template #title>
               <el-icon><Setting /></el-icon>
               <span>系统设置</span>
             </template>
+            <el-menu-item index="/system/permissions">权限管理</el-menu-item>
             <el-menu-item index="/system/roles">角色权限</el-menu-item>
             <el-menu-item index="/system/operators">运营商</el-menu-item>
             <el-menu-item index="/system/audit">审计日志</el-menu-item>
@@ -62,7 +74,7 @@
           <div class="flex items-center gap-4">
             <el-dropdown>
               <span class="el-dropdown-link flex items-center cursor-pointer">
-                管理员 <el-icon class="el-icon--right"><arrow-down /></el-icon>
+                {{ userTitle }} <el-icon class="el-icon--right"><arrow-down /></el-icon>
               </span>
               <template #dropdown>
                 <el-dropdown-menu>
@@ -93,6 +105,9 @@ import { Odometer, Location, List, User, Present, Setting, ArrowDown } from '@el
 
 const router = useRouter()
 const userStore = useUserStore()
+
+const isOperator = userStore.hasRole('operator')
+const userTitle = isOperator ? (userStore.userInfo?.nickname || '运营商管理员') : (userStore.userInfo?.nickname || '系统管理员')
 
 const handleLogout = async () => {
   await userStore.logout()

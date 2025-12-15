@@ -6,9 +6,9 @@
         <el-button type="success" @click="handleExport">导出 Excel</el-button>
         <el-button @click="triggerImport">导入 Excel</el-button>
         <input ref="fileInputRef" type="file" accept=".xlsx,.xls" class="hidden" @change="onFileChange" />
-        <el-button type="warning" :disabled="selectedRows.length === 0" @click="handleBatchEnable" v-if="hasPermission('lot:edit')">批量启用</el-button>
-        <el-button type="info" :disabled="selectedRows.length === 0" @click="handleBatchDisable" v-if="hasPermission('lot:edit')">批量停用</el-button>
-        <el-button type="danger" :disabled="selectedRows.length === 0" @click="handleBatchDelete" v-if="hasPermission('lot:edit')">批量删除</el-button>
+        <el-button type="warning" :disabled="selectedRows.length === 0" @click="handleBatchEnable" v-if="hasPermission('lot:edit') && !isOperator">批量启用</el-button>
+        <el-button type="info" :disabled="selectedRows.length === 0" @click="handleBatchDisable" v-if="hasPermission('lot:edit') && !isOperator">批量停用</el-button>
+        <el-button type="danger" :disabled="selectedRows.length === 0" @click="handleBatchDelete" v-if="hasPermission('lot:edit') && !isOperator">批量删除</el-button>
         <el-button type="primary" v-if="hasPermission('lot:edit')" @click="$router.push('/parking/new')">新增停车场</el-button>
       </div>
     </div>
@@ -42,8 +42,8 @@
         <el-table-column prop="availableSpaces" label="可用车位" />
         <el-table-column prop="status" label="状态">
           <template #default="scope">
-            <el-tag :type="scope.row.enabled === 1 ? 'success' : 'danger'">
-              {{ scope.row.enabled === 1 ? '正常' : '停用' }}
+            <el-tag :type="scope.row.enabled === 1 ? 'success' : 'warning'">
+              {{ scope.row.enabled === 1 ? '正常' : (isOperator ? '待审核' : '停用') }}
             </el-tag>
           </template>
         </el-table-column>
@@ -52,7 +52,7 @@
             <el-button size="small" type="primary" v-if="hasPermission('lot:edit')" @click="$router.push(`/parking/edit/${scope.row.id}`)">编辑</el-button>
             <el-popconfirm title="确定删除吗？" @confirm="handleDelete(scope.row.id)">
               <template #reference>
-                <el-button size="small" type="danger" v-if="hasPermission('lot:edit')">删除</el-button>
+                <el-button size="small" type="danger" v-if="hasPermission('lot:edit') && !isOperator">删除</el-button>
               </template>
             </el-popconfirm>
           </template>
@@ -77,6 +77,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePermission } from '@/composables/usePermission'
+import { useUserStore } from '@/stores/user'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { getParkingLotsPage, getParkingLotsList, createParkingLot, updateParkingLot, deleteParkingLot } from '@/api/parking'
@@ -84,6 +85,7 @@ import type { ParkingLot } from '@/types'
 import { ElMessage } from 'element-plus'
 
 const { hasPermission } = usePermission()
+const userStore = useUserStore()
 const router = useRouter()
 const loading = ref(false)
 const tableData = ref<ParkingLot[]>([])
@@ -93,6 +95,7 @@ const total = ref(0)
 const searchForm = ref<{ name?: string; address?: string; enabled?: number | undefined }>({ name: '', address: '', enabled: undefined })
 const selectedRows = ref<ParkingLot[]>([])
 const fileInputRef = ref<HTMLInputElement>()
+const isOperator = userStore.hasRole('operator')
 
 const loadData = async () => {
   loading.value = true

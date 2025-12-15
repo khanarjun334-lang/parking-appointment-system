@@ -25,8 +25,10 @@ export interface User {
   status: number; // 1: normal, 0: disabled
   openid?: string;
   registrationCode?: string;
+  operatorId?: number;
   createdAt: string;
   updatedAt?: string;
+  roles?: Role[];
 }
 
 export interface Role {
@@ -35,6 +37,7 @@ export interface Role {
   name: string;
   description?: string;
   createdAt: string;
+  permissionGroups?: string[];
 }
 
 export interface Permission {

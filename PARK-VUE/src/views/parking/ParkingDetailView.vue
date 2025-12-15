@@ -2,7 +2,11 @@
   <div v-loading="loading">
     <div class="flex justify-between items-center mb-4">
       <h2 class="text-2xl font-bold">停车场详情</h2>
-      <el-button @click="$router.back()">返回</el-button>
+      <div class="space-x-2">
+        <el-button @click="$router.back()">返回</el-button>
+        <el-button type="primary" v-if="parkingLot" @click="$router.push({ path: '/orders', query: { lotId: parkingLot.id } })">查看该停车场订单</el-button>
+        <el-button type="success" v-if="parkingLot && canShare" @click="handleGetShareCode">获取分享码</el-button>
+      </div>
     </div>
 
     <div class="h-96 mb-4 rounded overflow-hidden shadow">
@@ -77,16 +81,26 @@
     </el-card>
   </div>
 </template>
+<el-dialog v-model="shareCodeDialogVisible" title="分享码" width="420px">
+  <div class="text-center text-2xl font-bold">{{ shareCode }}</div>
+  <div class="text-center text-sm text-gray-500 mt-2">将该码分享给其它运营商以加入共同管理</div>
+  <template #footer>
+    <el-button @click="shareCodeDialogVisible = false">关闭</el-button>
+  </template>
+</el-dialog>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import MapContainer from '@/components/common/MapContainer.vue'
-import { getParkingLot, getParkingSpacesPage } from '@/api/parking'
+import { getParkingLot, getParkingSpacesPage, getShareCode } from '@/api/parking'
 import { getOrdersPage } from '@/api/order'
 import type { ParkingLot, ParkingSpace, Reservation } from '@/types'
+import { useUserStore } from '@/stores/user'
+import { ElMessage } from 'element-plus'
 
 const route = useRoute()
+const userStore = useUserStore()
 const loading = ref(false)
 const parkingLot = ref<ParkingLot | null>(null)
 const spaces = ref<ParkingSpace[]>([])
@@ -94,6 +108,9 @@ const ordersCount = ref(0)
 const revenue = ref(0)
 const occupiedCount = ref(0)
 const availableCount = ref(0)
+const canShare = ref(false)
+const shareCode = ref('')
+const shareCodeDialogVisible = ref(false)
 
 const loadData = async () => {
   const id = Number(route.params.id)
@@ -130,5 +147,19 @@ const loadData = async () => {
 
 onMounted(() => {
   loadData()
+  canShare.value = userStore.hasRole('admin') || userStore.hasRole('operator')
 })
+
+const handleGetShareCode = async () => {
+  if (!parkingLot.value) return
+  try {
+    const res = await getShareCode(parkingLot.value.id)
+    if (res.code === 200) {
+      shareCode.value = res.data || ''
+      shareCodeDialogVisible.value = true
+    }
+  } catch (e) {
+    ElMessage.error('获取分享码失败')
+  }
+}
 </script>

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/stores/user'
 import MainLayout from '@/components/layout/MainLayout.vue'
 import LoginView from '@/views/auth/LoginView.vue'
 import RegisterView from '@/views/auth/RegisterView.vue'
@@ -25,7 +26,8 @@ const router = createRouter({
         {
           path: 'dashboard',
           name: 'dashboard',
-          component: () => import('@/views/dashboard/DashboardView.vue')
+          component: () => import('@/views/dashboard/DashboardView.vue'),
+          meta: { roles: ['admin'] }
         },
         {
           path: 'parking',
@@ -62,7 +64,8 @@ const router = createRouter({
         {
           path: 'users',
           name: 'users',
-          component: () => import('@/views/user/UserListView.vue')
+          component: () => import('@/views/user/UserListView.vue'),
+          meta: { roles: ['admin'] }
         },
         {
           path: 'marketing',
@@ -72,14 +75,22 @@ const router = createRouter({
             {
               path: 'rules',
               name: 'marketing-rules',
-              component: () => import('@/views/marketing/PricingRuleView.vue')
+              component: () => import('@/views/marketing/PricingRuleView.vue'),
+              meta: { roles: ['admin', 'operator'] }
             },
             {
               path: 'coupons',
               name: 'marketing-coupons',
-              component: () => import('@/views/marketing/CouponListView.vue')
+              component: () => import('@/views/marketing/CouponListView.vue'),
+              meta: { roles: ['admin'] }
             }
           ]
+        },
+        {
+          path: 'operator-dashboard',
+          name: 'operator-dashboard',
+          component: () => import('@/views/operator/OperatorDashboardView.vue'),
+          meta: { roles: ['operator'] }
         },
         {
           path: 'system',
@@ -87,19 +98,28 @@ const router = createRouter({
           redirect: '/system/roles',
           children: [
             {
+              path: 'permissions',
+              name: 'system-permissions',
+              component: () => import('@/views/system/PermissionListView.vue'),
+              meta: { roles: ['admin'] }
+            },
+            {
               path: 'roles',
               name: 'system-roles',
-              component: () => import('@/views/system/RoleListView.vue')
+              component: () => import('@/views/system/RoleListView.vue'),
+              meta: { roles: ['admin'] }
             },
             {
               path: 'operators',
               name: 'system-operators',
-              component: () => import('@/views/system/OperatorListView.vue')
+              component: () => import('@/views/system/OperatorListView.vue'),
+              meta: { roles: ['admin'] }
             },
             {
               path: 'audit',
               name: 'system-audit',
-              component: () => import('@/views/system/AuditLogView.vue')
+              component: () => import('@/views/system/AuditLogView.vue'),
+              meta: { roles: ['admin'] }
             }
           ]
         }
@@ -108,7 +128,7 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const token = localStorage.getItem('token')
   const publicPaths = ['/login', '/register']
   if (!token && !publicPaths.includes(to.path)) {
@@ -116,8 +136,33 @@ router.beforeEach((to, from, next) => {
     next({ path: '/login', query: { redirect: to.fullPath } })
     return
   }
+  const userStore = useUserStore()
+  if (token && !userStore.userInfo) {
+    try {
+      await userStore.loadUserInfo()
+    } catch (_) {}
+  }
+  const routeRoles = (to.meta as any)?.roles as string[] | undefined
+  if (routeRoles && routeRoles.length > 0) {
+    const has = routeRoles.some(r => userStore.roles.includes(r))
+    if (!has) {
+      ElMessage.error('禁止访问，您没有权限')
+      const fallback = userStore.roles.includes('operator')
+        ? '/operator-dashboard'
+        : (userStore.roles.includes('admin') ? '/dashboard' : '/parking/list')
+      if (to.path === fallback) {
+        next(false)
+        return
+      }
+      next({ path: fallback })
+      return
+    }
+  }
   if (token && publicPaths.includes(to.path)) {
-    next({ path: '/dashboard' })
+    const target = userStore.roles.includes('operator')
+      ? '/operator-dashboard'
+      : (userStore.roles.includes('admin') ? '/dashboard' : '/parking/list')
+    next({ path: target })
     return
   }
   next()

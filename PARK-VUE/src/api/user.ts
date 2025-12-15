@@ -57,6 +57,13 @@ export const deleteUser = (id: number) => {
   })
 }
 
+export const getMe = () => {
+  return request<ApiResponse<User>>({
+    url: '/users/me',
+    method: 'get'
+  })
+}
+
 // Login
 export const login = (data: { username: string; password: string }) => {
   return request<ApiResponse<string>>({
