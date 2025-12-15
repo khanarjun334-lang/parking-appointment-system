@@ -19,6 +19,10 @@ const router = createRouter({
       component: RegisterView
     },
     {
+      path: '/operator-dashboard',
+      redirect: '/operator/dashboard'
+    },
+    {
       path: '/',
       component: MainLayout,
       redirect: '/dashboard',
@@ -38,6 +42,12 @@ const router = createRouter({
               path: 'list',
               name: 'parking-list',
               component: () => import('@/views/parking/ParkingListView.vue')
+            },
+            {
+              path: 'approval',
+              name: 'parking-approval',
+              component: () => import('@/views/parking/ParkingApprovalView.vue'),
+              meta: { roles: ['admin'] }
             },
             {
               path: 'new',
@@ -87,10 +97,41 @@ const router = createRouter({
           ]
         },
         {
-          path: 'operator-dashboard',
-          name: 'operator-dashboard',
-          component: () => import('@/views/operator/OperatorDashboardView.vue'),
-          meta: { roles: ['operator'] }
+          path: 'operator',
+          redirect: '/operator/dashboard',
+          meta: { roles: ['operator'] },
+          children: [
+            {
+              path: 'dashboard',
+              name: 'operator-dashboard',
+              component: () => import('@/views/operator/OperatorDashboardView.vue')
+            },
+            {
+              path: 'parking/:id',
+              component: () => import('@/views/operator/parking/ParkingLotLayout.vue'),
+              children: [
+                {
+                  path: '',
+                  redirect: to => `/operator/parking/${to.params.id}/dashboard`
+                },
+                {
+                  path: 'dashboard',
+                  name: 'operator-parking-dashboard',
+                  component: () => import('@/views/operator/parking/ParkingLotDashboard.vue')
+                },
+                {
+                  path: 'rules',
+                  name: 'operator-parking-rules',
+                  component: () => import('@/views/operator/parking/PricingRulesManager.vue')
+                },
+                {
+                  path: 'marketing',
+                  name: 'operator-parking-marketing',
+                  component: () => import('@/views/marketing/CouponListView.vue')
+                }
+              ]
+            }
+          ]
         },
         {
           path: 'system',
@@ -148,7 +189,7 @@ router.beforeEach(async (to, from, next) => {
     if (!has) {
       ElMessage.error('禁止访问，您没有权限')
       const fallback = userStore.roles.includes('operator')
-        ? '/operator-dashboard'
+        ? '/operator/dashboard'
         : (userStore.roles.includes('admin') ? '/dashboard' : '/parking/list')
       if (to.path === fallback) {
         next(false)
@@ -160,7 +201,7 @@ router.beforeEach(async (to, from, next) => {
   }
   if (token && publicPaths.includes(to.path)) {
     const target = userStore.roles.includes('operator')
-      ? '/operator-dashboard'
+      ? '/operator/dashboard'
       : (userStore.roles.includes('admin') ? '/dashboard' : '/parking/list')
     next({ path: target })
     return

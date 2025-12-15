@@ -178,3 +178,4 @@ parking-appointment-system/
 - `Doc/系统架构与模块关系图.md`: Mermaid 架构与主要交互图
 - `Doc/sql/schema.sql`: 数据库建表与示例数据
 
+评论功能、停车场评分、计费、地图以及导航

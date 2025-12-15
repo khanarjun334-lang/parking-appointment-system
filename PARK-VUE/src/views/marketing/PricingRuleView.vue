@@ -12,7 +12,7 @@
     </div>
     <el-card class="mb-4">
       <el-form :inline="true" :model="searchForm">
-        <el-form-item label="规则ID">
+        <el-form-item label="规则ID" v-if="!props.ruleId">
           <el-input v-model="searchForm.ruleId" placeholder="规则ID" clearable />
         </el-form-item>
         <el-form-item label="日期类型">
@@ -62,7 +62,7 @@
     <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑明细' : '新增明细'" width="600px">
       <el-form :model="form" label-width="100px">
         <el-form-item label="规则ID" required>
-          <el-input-number v-model="form.ruleId" />
+          <el-input-number v-model="form.ruleId" :disabled="!!props.ruleId" />
         </el-form-item>
         <el-form-item label="日期类型" required>
           <el-select v-model="form.dayType">
@@ -91,12 +91,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { getPricingRuleItemsPage, createPricingRuleItem, updatePricingRuleItem, deletePricingRuleItem } from '@/api/marketing'
 import type { PricingRuleItem } from '@/types'
 import { ElMessage } from 'element-plus'
+
+const props = defineProps<{
+  ruleId?: number
+}>()
 
 const loading = ref(false)
 const tableData = ref<PricingRuleItem[]>([])
@@ -107,6 +111,7 @@ const selectedRows = ref<PricingRuleItem[]>([])
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const searchForm = ref<{ ruleId?: number | string; dayType?: string }>({})
 
+// ... existing helper functions ...
 const formatTime = (t: any) => {
   if (!t) return ''
   if (typeof t === 'string') return t
@@ -125,7 +130,10 @@ const loadData = async () => {
   loading.value = true
   try {
     const params: any = { current: 1, size: 100 }
-    if (searchForm.value.ruleId) params.ruleId = Number(searchForm.value.ruleId)
+    // Use prop ruleId if available, otherwise searchForm
+    const rId = props.ruleId || searchForm.value.ruleId
+    if (rId) params.ruleId = Number(rId)
+    
     if (searchForm.value.dayType) params.dayType = searchForm.value.dayType
     const res = await getPricingRuleItemsPage(params)
     if (res.code === 200) {
@@ -136,8 +144,16 @@ const loadData = async () => {
   }
 }
 
+watch(() => props.ruleId, (newVal) => {
+  if (newVal) {
+    searchForm.value.ruleId = newVal
+    loadData()
+  }
+}, { immediate: true })
+
 const resetSearch = () => {
   searchForm.value = {}
+  if (props.ruleId) searchForm.value.ruleId = props.ruleId
   loadData()
 }
 
@@ -146,7 +162,13 @@ const onSelectionChange = (rows: PricingRuleItem[]) => {
 }
 const handleCreate = () => {
   isEdit.value = false
-  form.value = { dayType: 'all', startHour: '00:00:00', endHour: '23:59:59', priceMultiplier: 1 }
+  form.value = { 
+    dayType: 'all', 
+    startHour: '00:00:00', 
+    endHour: '23:59:59', 
+    priceMultiplier: 1,
+    ruleId: props.ruleId // Pre-fill ruleId
+  }
   dialogVisible.value = true
 }
 

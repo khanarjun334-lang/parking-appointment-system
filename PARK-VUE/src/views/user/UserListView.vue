@@ -63,21 +63,22 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="注册时间" />
-        <el-table-column label="操作" width="280">
+        <el-table-column label="操作" width="200">
           <template #default="scope">
             <el-button size="small" type="primary" @click="openEdit(scope.row)">编辑</el-button>
-            <el-button size="small" @click="openRoleDialog(scope.row)">分配角色</el-button>
-            <el-button size="small" @click="openBindOperatorDialog(scope.row)">绑定运营商</el-button>
-            <el-popconfirm title="确定解绑该用户与运营商吗？" @confirm="submitUnbindOperator(scope.row.id)">
-              <template #reference>
-                <el-button size="small" type="warning">解绑运营商</el-button>
+            <el-dropdown trigger="click" class="ml-2">
+              <el-button size="small">
+                更多<el-icon class="el-icon--right"><arrow-down /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="openRoleDialog(scope.row)">分配角色</el-dropdown-item>
+                  <el-dropdown-item @click="openBindOperatorDialog(scope.row)">绑定运营商</el-dropdown-item>
+                  <el-dropdown-item v-if="scope.row.operatorId" @click="submitUnbindOperator(scope.row.id)">解绑运营商</el-dropdown-item>
+                  <el-dropdown-item divided class="text-red-500" @click="confirmDelete(scope.row.id)">删除用户</el-dropdown-item>
+                </el-dropdown-menu>
               </template>
-            </el-popconfirm>
-            <el-popconfirm title="确定删除吗？" @confirm="handleDelete(scope.row.id)">
-              <template #reference>
-                <el-button size="small" type="danger">删除</el-button>
-              </template>
-            </el-popconfirm>
+            </el-dropdown>
           </template>
         </el-table-column>
       </el-table>
@@ -155,7 +156,8 @@ import { getRolesList, getUserRoleIds, assignRolesToUser, batchDelete, batchUpda
 import type { User, Role } from '@/types'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowDown } from '@element-plus/icons-vue'
 
 const loading = ref(false)
 const tableData = ref<User[]>([])
@@ -236,6 +238,13 @@ const handleBatchDelete = async () => {
   ElMessage.success('批量删除成功')
   selectedRows.value = []
   loadData()
+}
+
+const confirmDelete = async (id: number) => {
+  try {
+    await ElMessageBox.confirm('确定删除该用户吗？此操作不可恢复', '警告', { type: 'warning' })
+    await handleDelete(id)
+  } catch (_) {}
 }
 
 const handleBatchEnable = async () => {
@@ -378,6 +387,13 @@ const bindOperatorDialogVisible = ref(false)
 const operatorOptions = ref<any[]>([])
 const selectedOperatorId = ref<number | null>(null)
 const openBindOperatorDialog = async (row: User) => {
+  // Check if user has operator role
+  const isOperator = row.roles?.some(r => r.code === 'operator')
+  if (!isOperator) {
+    ElMessage.warning('该角色无法绑定')
+    return
+  }
+
   currentUserId.value = row.id
   selectedOperatorId.value = null
   const res = await getOperatorsList()

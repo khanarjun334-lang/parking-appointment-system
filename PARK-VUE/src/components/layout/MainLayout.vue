@@ -17,16 +17,17 @@
             <el-icon><Odometer /></el-icon>
             <span>控制台</span>
           </el-menu-item>
-          <el-menu-item v-else index="/operator-dashboard">
+          <el-menu-item v-else index="/operator/dashboard">
             <el-icon><Odometer /></el-icon>
             <span>运营看板</span>
           </el-menu-item>
-          <el-sub-menu index="/parking">
+          <el-sub-menu v-if="!isOperator" index="/parking">
             <template #title>
               <el-icon><Location /></el-icon>
               <span>停车场管理</span>
             </template>
             <el-menu-item index="/parking/list">停车场列表</el-menu-item>
+            <el-menu-item index="/parking/approval">审核申请</el-menu-item>
           </el-sub-menu>
           <el-menu-item index="/orders">
             <el-icon><List /></el-icon>
@@ -42,13 +43,6 @@
               <span>营销管理</span>
             </template>
             <el-menu-item index="/marketing/coupons">优惠券</el-menu-item>
-            <el-menu-item index="/marketing/rules">计费规则</el-menu-item>
-          </el-sub-menu>
-          <el-sub-menu v-else index="/marketing">
-            <template #title>
-              <el-icon><Present /></el-icon>
-              <span>营销管理</span>
-            </template>
             <el-menu-item index="/marketing/rules">计费规则</el-menu-item>
           </el-sub-menu>
           <el-sub-menu v-if="!isOperator" index="/system">

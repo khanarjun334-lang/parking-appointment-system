@@ -79,15 +79,15 @@
         </el-table-column>
       </el-table>
     </el-card>
+    <el-dialog v-model="shareCodeDialogVisible" title="分享码" width="420px">
+      <div class="text-center text-2xl font-bold">{{ shareCode }}</div>
+      <div class="text-center text-sm text-gray-500 mt-2">将该码分享给其它运营商以加入共同管理</div>
+      <template #footer>
+        <el-button @click="shareCodeDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
-<el-dialog v-model="shareCodeDialogVisible" title="分享码" width="420px">
-  <div class="text-center text-2xl font-bold">{{ shareCode }}</div>
-  <div class="text-center text-sm text-gray-500 mt-2">将该码分享给其它运营商以加入共同管理</div>
-  <template #footer>
-    <el-button @click="shareCodeDialogVisible = false">关闭</el-button>
-  </template>
-</el-dialog>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'

@@ -42,15 +42,20 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="创建时间" />
-        <el-table-column label="操作" width="200">
+        <el-table-column label="操作" width="180">
           <template #default="scope">
-            <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
-            <el-button size="small" type="primary" @click="openPermDialog(scope.row)">分配权限</el-button>
-            <el-popconfirm title="确定删除吗？" @confirm="handleDelete(scope.row.id)">
-              <template #reference>
-                <el-button size="small" type="danger">删除</el-button>
+            <el-button size="small" type="primary" @click="handleEdit(scope.row)">编辑</el-button>
+            <el-dropdown trigger="click" class="ml-2">
+              <el-button size="small">
+                更多<el-icon class="el-icon--right"><arrow-down /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="openPermDialog(scope.row)">分配权限</el-dropdown-item>
+                  <el-dropdown-item divided class="text-red-500" @click="confirmDelete(scope.row.id)">删除角色</el-dropdown-item>
+                </el-dropdown-menu>
               </template>
-            </el-popconfirm>
+            </el-dropdown>
           </template>
         </el-table-column>
       </el-table>
@@ -105,7 +110,8 @@
 import { ref, onMounted } from 'vue'
 import { getRolesPage, getRolesList, createRole, updateRole, deleteRole, getPermissionsList, getRolePermissionIds, assignPermissionsToRole, batchDelete, batchSave } from '@/api/system'
 import type { Role, Permission } from '@/types'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowDown } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 
@@ -202,6 +208,13 @@ const handleSubmit = async () => {
   } catch (e) {
     console.error(e)
   }
+}
+
+const confirmDelete = async (id: number) => {
+  try {
+    await ElMessageBox.confirm('确定删除该角色吗？', '警告', { type: 'warning' })
+    await handleDelete(id)
+  } catch (_) {}
 }
 
 const handleBatchDelete = async () => {
