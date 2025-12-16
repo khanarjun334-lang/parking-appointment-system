@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS parking_lots (
   tags JSON COMMENT '标签(室内,充电桩,24小时)',
   price_desc VARCHAR(255) COMMENT '价格简述',
   image_url VARCHAR(255) COMMENT '封面图',
+  images JSON COMMENT '环境图片组',
+  qualification_url VARCHAR(255) COMMENT '运营资质图片',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY idx_lots_geo (latitude, longitude),
@@ -104,6 +106,8 @@ CREATE TABLE IF NOT EXISTS operator_parking_lots (
   KEY idx_op_id (operator_id),
   KEY idx_lot_id (lot_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='运营商与停车场关联表(支持多对多)';
+
+
 CREATE TABLE IF NOT EXISTS lot_gates (
   id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   lot_id BIGINT UNSIGNED NOT NULL,

@@ -24,7 +24,17 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                 return;
             }
             SaRouter.match("/**")
-                    .notMatch("/users/login", "/users/login/**", "/users/register", "/users/send-code", "/doc.html", "/swagger-ui/**", "/v3/api-docs/**")
+                    .notMatch(
+                        "/users/login", 
+                        "/users/login/**", 
+                        "/users/register", 
+                        "/users/send-code", 
+                        "/doc.html", 
+                        "/swagger-ui/**", 
+                        "/v3/api-docs/**",
+                        "/static/**",        // Allow access to static resources
+                        "/favicon.ico"
+                    )
                     .check(r -> {
                         StpUtil.checkLogin();
                         String reqPath = SaHolder.getRequest().getRequestPath();

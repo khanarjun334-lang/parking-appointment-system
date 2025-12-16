@@ -25,4 +25,6 @@ public class ParkingLot extends FullEntity {
     private String tags; // JSON string
     private String priceDesc;
     private String imageUrl;
+    private String images; // JSON string for multiple images
+    private String qualificationUrl;
 }
