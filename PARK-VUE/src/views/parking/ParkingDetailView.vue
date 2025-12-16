@@ -10,7 +10,14 @@
     </div>
 
     <div class="h-96 mb-4 rounded overflow-hidden shadow">
-      <MapContainer />
+      <MapContainer 
+        v-if="parkingLot && parkingLot.longitude && parkingLot.latitude"
+        :center="[parkingLot.longitude, parkingLot.latitude]"
+        :zoom="15"
+      />
+      <div v-else class="h-full flex items-center justify-center bg-gray-100 text-gray-500">
+        暂无位置信息
+      </div>
     </div>
 
     <el-card v-if="parkingLot" class="mb-4">
@@ -31,6 +38,23 @@
         <el-descriptions-item label="营业时间">{{ parkingLot.bizHours }}</el-descriptions-item>
         <el-descriptions-item label="价格描述">{{ parkingLot.priceDesc }}</el-descriptions-item>
         <el-descriptions-item label="标签">{{ parkingLot.tags }}</el-descriptions-item>
+        <el-descriptions-item label="环境图片组">
+          <div v-if="parkingLot.images" class="flex gap-2 flex-wrap">
+            <el-image 
+              v-for="(img, index) in parseImages(parkingLot.images)" 
+              :key="index" 
+              :src="img" 
+              class="w-24 h-24 object-cover" 
+              :preview-src-list="parseImages(parkingLot.images)"
+              :initial-index="index"
+            />
+          </div>
+          <span v-else class="text-gray-400">无</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="运营资质">
+           <el-image v-if="parkingLot.qualificationUrl" :src="parkingLot.qualificationUrl" class="w-full max-h-64 object-contain" :preview-src-list="[parkingLot.qualificationUrl]" />
+           <span v-else class="text-gray-400">暂无上传</span>
+        </el-descriptions-item>
       </el-descriptions>
     </el-card>
 
@@ -160,6 +184,16 @@ const handleGetShareCode = async () => {
     }
   } catch (e) {
     ElMessage.error('获取分享码失败')
+  }
+}
+
+const parseImages = (jsonStr?: string) => {
+  if (!jsonStr) return []
+  try {
+    const parsed = JSON.parse(jsonStr)
+    return Array.isArray(parsed) ? parsed : []
+  } catch (e) {
+    return []
   }
 }
 </script>

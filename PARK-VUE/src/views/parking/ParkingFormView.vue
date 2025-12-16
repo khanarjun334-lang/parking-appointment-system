@@ -11,14 +11,27 @@
           <el-input v-model="form.name" />
         </el-form-item>
         <el-form-item label="地址" prop="address">
-          <el-input v-model="form.address" />
+          <el-input v-model="form.address">
+            <template #append>
+              <el-button @click="showMapDialog">
+                <el-icon class="mr-1"><MapLocation /></el-icon> 地图选点
+              </el-button>
+            </template>
+          </el-input>
         </el-form-item>
-        <el-form-item label="经度" prop="longitude">
-          <el-input-number v-model="form.longitude" :precision="6" :step="0.000001" />
-        </el-form-item>
-        <el-form-item label="纬度" prop="latitude">
-          <el-input-number v-model="form.latitude" :precision="6" :step="0.000001" />
-        </el-form-item>
+        <el-row>
+          <el-col :span="12">
+            <el-form-item label="经度" prop="longitude">
+              <el-input-number v-model="form.longitude" :precision="6" :step="0.000001" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="纬度" prop="latitude">
+              <el-input-number v-model="form.latitude" :precision="6" :step="0.000001" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
         <el-form-item label="总车位" prop="totalSpaces">
           <el-input-number v-model="form.totalSpaces" :min="0" />
         </el-form-item>
@@ -43,17 +56,42 @@
         </el-form-item>
       </el-form>
     </el-card>
+
+    <!-- Map Selection Dialog -->
+    <el-dialog v-model="mapDialogVisible" title="选择位置" width="800px" top="5vh" append-to-body>
+      <div class="h-[60vh]">
+        <MapContainer 
+          :readonly="false" 
+          :center="mapCenter" 
+          @select="handleMapSelect"
+        />
+      </div>
+      <template #footer>
+        <div class="flex justify-between items-center">
+          <div class="text-sm text-gray-500">
+            <span v-if="form.address">当前选择: {{ form.address }}</span>
+            <span v-else>请在地图上点击选择位置</span>
+          </div>
+          <div>
+            <el-button @click="mapDialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="confirmMapSelection">确定</el-button>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getParkingLot, createParkingLot, updateParkingLot } from '@/api/parking'
 import type { ParkingLot } from '@/types'
 import { ElMessage } from 'element-plus'
 import type { FormInstance } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import MapContainer from '@/components/common/MapContainer.vue'
+import { MapLocation } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -86,6 +124,33 @@ const rules = {
   totalSpaces: [{ required: true, message: '请输入总车位', trigger: 'blur' }]
 }
 
+// Map Logic
+const mapDialogVisible = ref(false)
+const mapCenter = ref<number[]>([109.119254, 21.473343]) // Default Beihai
+
+const showMapDialog = () => {
+  if (form.value.longitude && form.value.latitude) {
+    mapCenter.value = [form.value.longitude, form.value.latitude]
+  }
+  mapDialogVisible.value = true
+}
+
+const handleMapSelect = (data: { lng: number; lat: number; address: string }) => {
+  form.value.longitude = data.lng
+  form.value.latitude = data.lat
+  if (data.address) {
+    form.value.address = data.address
+  }
+}
+
+const confirmMapSelection = () => {
+  if (!form.value.longitude || !form.value.latitude) {
+    ElMessage.warning('请在地图上选择位置')
+    return
+  }
+  mapDialogVisible.value = false
+}
+
 const loadData = async () => {
   if (!isEdit.value) return
   
@@ -95,6 +160,10 @@ const loadData = async () => {
     const res = await getParkingLot(id)
     if (res.code === 200) {
       form.value = res.data
+      // If editing existing lot with coordinates, update map center
+      if (res.data.longitude && res.data.latitude) {
+        mapCenter.value = [res.data.longitude, res.data.latitude]
+      }
     }
   } catch (error) {
     console.error(error)
@@ -110,8 +179,25 @@ const handleSubmit = async () => {
       loading.value = true
       try {
         const api = isEdit.value ? updateParkingLot : createParkingLot
-        // If edit, make sure id is present. The form.value should have it from loadData.
-        const res = await api(form.value)
+        
+        // Handle tags if it's a string from input but backend expects JSON string or string?
+        // Wait, earlier I fixed Operator view to send JSON string.
+        // But ParkingFormView uses el-input for tags.
+        // Let's check the backend. Entity has `private String tags;` which is JSON string.
+        // If I send "tag1,tag2", it might be invalid JSON.
+        // I should probably convert it to JSON array string if it's not already.
+        // But let's look at `createParkingLot` payload.
+        // The Operator view splits it. Here I should probably do the same to be consistent.
+        
+        let payload = { ...form.value }
+        
+        // Ensure tags is valid JSON
+        if (payload.tags && !payload.tags.startsWith('[')) {
+             const tagArray = payload.tags.split(/[,，]/).map(t => t.trim()).filter(Boolean)
+             payload.tags = JSON.stringify(tagArray)
+        }
+
+        const res = await api(payload)
         if (res.code === 200) {
           ElMessage.success('保存成功')
           router.push('/parking/list')

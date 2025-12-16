@@ -67,40 +67,142 @@
       </el-row>
     </div>
 
-    <!-- 新增停车场弹窗 -->
-    <el-dialog v-model="addDialogVisible" title="新增停车场" width="500px">
-      <el-form :model="addForm" label-width="100px" ref="addFormRef" :rules="addRules">
-        <el-form-item label="名称" prop="name">
-          <el-input v-model="addForm.name" placeholder="请输入停车场名称" />
-        </el-form-item>
+    <el-dialog v-model="addDialogVisible" title="新增停车场" width="800px" top="5vh">
+      <el-form :model="addForm" label-width="100px" ref="addFormRef" :rules="addRules" class="max-h-[70vh] overflow-y-auto pr-4">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="名称" prop="name">
+              <el-input v-model="addForm.name" placeholder="请输入停车场名称" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="总车位" prop="totalSpaces">
+              <el-input-number v-model="addForm.totalSpaces" :min="0" class="w-full" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
         <el-form-item label="地址" prop="address">
-          <el-input v-model="addForm.address" placeholder="请输入详细地址" />
+          <el-input v-model="addForm.address" placeholder="请输入详细地址">
+            <template #append>
+              <el-button @click="showMapDialog">
+                <el-icon class="mr-1"><MapLocation /></el-icon> 地图选点
+              </el-button>
+            </template>
+          </el-input>
+          <div v-if="addForm.longitude && addForm.latitude" class="text-xs text-gray-400 mt-1">
+            已选坐标: {{ addForm.longitude.toFixed(6) }}, {{ addForm.latitude.toFixed(6) }}
+          </div>
         </el-form-item>
-        <el-form-item label="总车位" prop="totalSpaces">
-          <el-input-number v-model="addForm.totalSpaces" :min="0" />
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="营业时间" prop="bizHours">
+              <el-input v-model="addForm.bizHours" placeholder="例如: 全天, 08:00-22:00" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+             <el-form-item label="价格描述" prop="priceDesc">
+              <el-input v-model="addForm.priceDesc" placeholder="例如: 5元/小时" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-form-item label="标签" prop="tags">
+          <el-input v-model="addForm.tags" placeholder="例如: 室内,充电桩 (逗号分隔)" />
         </el-form-item>
-        <el-form-item label="现场照片">
-          <el-input v-model="addForm.imageUrl" placeholder="请输入图片URL" />
+
+        <el-divider content-position="left">图片资料</el-divider>
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+             <el-form-item label="封面图片" prop="imageUrl">
+              <el-upload
+                class="avatar-uploader"
+                :action="uploadUrl"
+                :headers="uploadHeaders"
+                :show-file-list="false"
+                :on-success="handleImageSuccess"
+                :before-upload="beforeImageUpload"
+              >
+                <img v-if="addForm.imageUrl" :src="addForm.imageUrl" class="avatar" />
+                <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+              </el-upload>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="材料文件" prop="qualificationUrl">
+              <el-upload
+                class="avatar-uploader"
+                :action="uploadUrl"
+                :headers="uploadHeaders"
+                :show-file-list="false"
+                :on-success="handleQualificationSuccess"
+                :before-upload="beforeImageUpload"
+              >
+                <img v-if="addForm.qualificationUrl" :src="addForm.qualificationUrl" class="avatar" />
+                <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+              </el-upload>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-form-item label="环境图片组">
+          <el-upload
+            list-type="picture-card"
+            :action="uploadUrl"
+            :headers="uploadHeaders"
+            :on-success="handleImagesSuccess"
+            :on-remove="handleImagesRemove"
+            :file-list="fileList"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-upload>
         </el-form-item>
-        <el-alert title="新增停车场需要系统管理员审核后方可使用" type="warning" :closable="false" class="mt-2" />
+        
+        <el-alert title="新增停车场需要系统管理员审核后方可使用" type="warning" :closable="false" class="mt-2" show-icon />
       </el-form>
       <template #footer>
         <el-button @click="addDialogVisible = false">取消</el-button>
         <el-button type="primary" @click="submitAdd" :loading="submitting">提交审核</el-button>
       </template>
     </el-dialog>
+
+    <!-- Map Selection Dialog -->
+    <el-dialog v-model="mapDialogVisible" title="选择位置" width="800px" top="5vh" append-to-body>
+      <div class="h-[60vh]">
+        <MapContainer 
+          :readonly="false" 
+          :center="mapCenter" 
+          @select="handleMapSelect"
+        />
+      </div>
+      <template #footer>
+        <div class="flex justify-between items-center">
+          <div class="text-sm text-gray-500">
+            <span v-if="addForm.address">当前选择: {{ addForm.address }}</span>
+            <span v-else>请在地图上点击选择位置</span>
+          </div>
+          <div>
+            <el-button @click="mapDialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="confirmMapSelection">确定</el-button>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Plus, Location } from '@element-plus/icons-vue'
+import { Plus, Location, MapLocation } from '@element-plus/icons-vue'
 import { getOperatorSummary } from '@/api/operator'
 import { getParkingLotsPage, createParkingLot } from '@/api/parking'
 import { useUserStore } from '@/stores/user'
 import type { ParkingLot } from '@/types'
+import MapContainer from '@/components/common/MapContainer.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -118,14 +220,69 @@ const addForm = ref<Partial<ParkingLot>>({
   name: '',
   address: '',
   totalSpaces: 0,
+  bizHours: '',
+  priceDesc: '',
+  tags: '',
   imageUrl: '',
+  images: '[]',
+  qualificationUrl: '',
   enabled: 0 // Default to disabled/pending
 })
+const fileList = ref<any[]>([])
 const addFormRef = ref()
 const addRules = {
   name: [{ required: true, message: '请输入名称', trigger: 'blur' }],
   address: [{ required: true, message: '请输入地址', trigger: 'blur' }],
-  totalSpaces: [{ required: true, message: '请输入总车位', trigger: 'blur' }]
+  totalSpaces: [{ required: true, message: '请输入总车位', trigger: 'blur' }],
+  bizHours: [{ required: true, message: '请输入营业时间', trigger: 'blur' }],
+  imageUrl: [{ required: true, message: '请上传封面图片', trigger: 'change' }],
+  qualificationUrl: [{ required: true, message: '请上传资质文件', trigger: 'change' }]
+}
+
+const uploadUrl = '/api/files/upload'
+const uploadHeaders = computed(() => {
+  const token = localStorage.getItem('token')
+  return {
+    satoken: token || '',
+    Authorization: token ? `Bearer ${token}` : ''
+  }
+})
+
+const handleImageSuccess = (res: any) => {
+  if (res.code === 200) {
+    addForm.value.imageUrl = res.data
+    ElMessage.success('上传成功')
+  } else {
+    ElMessage.error(res.message || '上传失败')
+  }
+}
+
+const handleImagesSuccess = (res: any, file: any, fileListRef: any[]) => {
+  if (res.code === 200) {
+    // Collect all urls
+    const urls = fileListRef.map((f: any) => (f.response && f.response.code === 200 ? f.response.data : f.url)).filter(Boolean)
+    addForm.value.images = JSON.stringify(urls)
+    ElMessage.success('上传成功')
+  }
+}
+
+const handleImagesRemove = (uploadFile: any, uploadFiles: any[]) => {
+  const urls = uploadFiles.map((f: any) => (f.response && f.response.code === 200 ? f.response.data : f.url)).filter(Boolean)
+  addForm.value.images = JSON.stringify(urls)
+}
+
+const handleQualificationSuccess = (res: any) => {
+  if (res.code === 200) {
+    addForm.value.qualificationUrl = res.data
+    ElMessage.success('上传成功')
+  } else {
+    ElMessage.error(res.message || '上传失败')
+  }
+}
+
+const beforeImageUpload = (file: any) => {
+  // Can add size/type check here
+  return true
 }
 
 const formatAmount = (x: any) => {
@@ -143,25 +300,12 @@ const loadData = async () => {
     }
 
     // 2. Get Parking Lots List
-    // We fetch a page with a large size to get all lots, or we could paginate.
-    // Assuming we want to show all for now.
-    // Note: This API returns ALL lots. Ideally backend should filter by operator.
-    // If backend doesn't filter, we might see all lots.
-    // I'll assume for now I need to filter client side if backend doesn't.
-    // But wait, ParkingLot interface has operatorId.
     const lotsRes = await getParkingLotsPage({ current: 1, size: 100 })
     if (lotsRes.code === 200) {
       const allLots = lotsRes.data.records
-      // Filter by current operator if operatorId is available
       if (userStore.operatorId) {
         parkingLots.value = allLots.filter(lot => lot.operatorId === userStore.operatorId)
       } else {
-        // If I am an operator but don't have operatorId (maybe user.id is used?),
-        // or if the API already filtered it.
-        // Let's assume the API returns what I can see.
-        // But to be safe, if I have operatorId, I filter.
-        // If userStore.operatorId is null, maybe I'm an admin viewing this view?
-        // But this view is for 'operator' role.
         parkingLots.value = allLots
       }
     }
@@ -173,8 +317,44 @@ const loadData = async () => {
   }
 }
 
-const showAddDialog = () => {
-  addForm.value = { name: '', address: '', totalSpaces: 0, imageUrl: '', enabled: 0 }
+const mapDialogVisible = ref(false)
+const mapCenter = ref<number[]>([109.119254, 21.473343]) // Default Beihai
+
+const showMapDialog = () => {
+  mapDialogVisible.value = true
+}
+
+const handleMapSelect = (data: { lng: number; lat: number; address: string }) => {
+  addForm.value.longitude = data.lng
+  addForm.value.latitude = data.lat
+  if (data.address) {
+    addForm.value.address = data.address
+  }
+}
+
+const confirmMapSelection = () => {
+  if (!addForm.value.longitude || !addForm.value.latitude) {
+    ElMessage.warning('请在地图上选择位置')
+    return
+  }
+  mapDialogVisible.value = false
+}
+   const showAddDialog = () => {
+  addForm.value = { 
+    name: '', 
+    address: '', 
+    longitude: 0,
+    latitude: 0,
+    totalSpaces: 0, 
+    bizHours: '',
+    priceDesc: '',
+    tags: '',
+    imageUrl: '', 
+    images: '[]', 
+    qualificationUrl: '', 
+    enabled: 0 
+  }
+  fileList.value = []
   addDialogVisible.value = true
 }
 
@@ -184,7 +364,19 @@ const submitAdd = async () => {
     if (valid) {
       submitting.value = true
       try {
-        const payload = { ...addForm.value, operatorId: userStore.operatorId || undefined }
+        // Ensure tags is valid JSON or empty
+        let tagsJson = '[]'
+        if (addForm.value.tags) {
+          // If user entered comma separated tags, convert to JSON array
+          const tagArray = addForm.value.tags.split(/[,，]/).map(t => t.trim()).filter(Boolean)
+          tagsJson = JSON.stringify(tagArray)
+        }
+        
+        const payload = { 
+          ...addForm.value, 
+          tags: tagsJson,
+          operatorId: userStore.operatorId || undefined 
+        }
         const res = await createParkingLot(payload)
         if (res.code === 200) {
           ElMessage.success('提交成功，请等待审核')
@@ -201,7 +393,6 @@ const submitAdd = async () => {
 }
 
 const enterParkingLot = (lot: ParkingLot) => {
-  // Navigate to the new parking lot management layout
   router.push(`/operator/parking/${lot.id}`)
 }
 
@@ -217,5 +408,34 @@ onMounted(() => {
 .el-card:hover {
   transform: translateY(-5px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.avatar-uploader .el-upload {
+  border: 1px dashed var(--el-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: var(--el-transition-duration-fast);
+}
+.avatar-uploader .el-upload:hover {
+  border-color: var(--el-color-primary);
+}
+.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 178px;
+  height: 178px;
+  text-align: center;
+  line-height: 178px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.avatar {
+  width: 178px;
+  height: 178px;
+  display: block;
+  object-fit: cover;
 }
 </style>

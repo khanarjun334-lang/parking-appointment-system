@@ -95,6 +95,8 @@ export interface ParkingLot {
   tags?: string;
   priceDesc?: string;
   imageUrl?: string;
+  images?: string;
+  qualificationUrl?: string;
   createdAt?: string;
   updatedAt?: string;
 }
