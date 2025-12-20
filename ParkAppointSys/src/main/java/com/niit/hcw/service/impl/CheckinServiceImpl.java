@@ -11,20 +11,32 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.niit.hcw.common.ResultCode;
 import com.niit.hcw.exception.BusinessException;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.math.BigDecimal;
 import com.niit.hcw.mapper.ParkingLotMapper;
 import com.niit.hcw.entity.ParkingLot;
+import com.niit.hcw.entity.PricingRule;
+import com.niit.hcw.entity.PricingRuleItem;
+import java.util.List;
 
 @Service
 public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> implements CheckinService {
     private final ReservationMapper reservationMapper;
     private final ParkingSpaceMapper parkingSpaceMapper;
     private final ParkingLotMapper parkingLotMapper;
+    private final PricingRuleMapper pricingRuleMapper;
+    private final PricingRuleItemMapper pricingRuleItemMapper;
 
-    public CheckinServiceImpl(ReservationMapper reservationMapper, ParkingSpaceMapper parkingSpaceMapper, ParkingLotMapper parkingLotMapper) {
+    public CheckinServiceImpl(ReservationMapper reservationMapper,
+                              ParkingSpaceMapper parkingSpaceMapper,
+                              ParkingLotMapper parkingLotMapper,
+                              PricingRuleMapper pricingRuleMapper,
+                              PricingRuleItemMapper pricingRuleItemMapper) {
         this.reservationMapper = reservationMapper;
         this.parkingSpaceMapper = parkingSpaceMapper;
         this.parkingLotMapper = parkingLotMapper;
+        this.pricingRuleMapper = pricingRuleMapper;
+        this.pricingRuleItemMapper = pricingRuleItemMapper;
     }
 
     @Override
@@ -72,9 +84,17 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
         if (c == null) {
             throw new BusinessException(ResultCode.FAILED, "入场记录不存在");
         }
+        LocalDateTime actualExitTime = exitTime != null ? exitTime : LocalDateTime.now();
         c.setExitGateId(gateId);
-        c.setExitTime(exitTime != null ? exitTime : LocalDateTime.now());
+        c.setExitTime(actualExitTime);
         c.setExitImage(exitImage);
+        if (parkingFee == null) {
+            LocalDateTime entryTimeVal = c.getEntryTime() == null ? actualExitTime : c.getEntryTime();
+            if (entryTimeVal.isAfter(actualExitTime)) {
+                entryTimeVal = actualExitTime;
+            }
+            parkingFee = calculateAmount(c.getLotId(), entryTimeVal, actualExitTime);
+        }
         c.setParkingFee(parkingFee);
         c.setStatus("left");
         this.updateById(c);
@@ -99,10 +119,70 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
     private void updateLotAvailableSpaces(Long lotId) {
         Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
-                .eq(ParkingSpace::getStatus, "available"));
+                .in(ParkingSpace::getStatus, "available", "reserved"));
         ParkingLot update = new ParkingLot();
         update.setId(lotId);
         update.setAvailableSpaces(c == null ? 0 : c.intValue());
         parkingLotMapper.updateById(update);
+    }
+
+    private BigDecimal calculateAmount(Long lotId, LocalDateTime start, LocalDateTime end) {
+        if (lotId == null || start == null || end == null) {
+            return BigDecimal.ZERO;
+        }
+        PricingRule rule = pricingRuleMapper.selectOne(new LambdaQueryWrapper<PricingRule>()
+                .eq(PricingRule::getLotId, lotId)
+                .eq(PricingRule::getIsDefault, 1)
+                .orderByDesc(PricingRule::getPriority)
+                .last("limit 1"));
+        if (rule == null) {
+            return BigDecimal.ZERO;
+        }
+        long minutes = Duration.between(start, end).toMinutes();
+        if (minutes <= 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal amount = rule.getBasePrice() == null ? BigDecimal.ZERO : rule.getBasePrice();
+        int baseMinutes = rule.getBaseMinutes() == null ? 0 : rule.getBaseMinutes();
+        int extra = (int) Math.max(0, minutes - baseMinutes);
+        List<PricingRuleItem> items = pricingRuleItemMapper.selectList(new LambdaQueryWrapper<PricingRuleItem>()
+                .eq(PricingRuleItem::getRuleId, rule.getId()));
+        if (extra > 0) {
+            LocalDateTime cursor = start.plusMinutes(baseMinutes);
+            int unit = rule.getUnitMinutes() == null ? 60 : Math.max(1, rule.getUnitMinutes());
+            BigDecimal unitPriceBase = rule.getUnitPrice() == null ? BigDecimal.ZERO : rule.getUnitPrice();
+            while (cursor.isBefore(end)) {
+                double multiplier = resolveMultiplier(cursor, items);
+                BigDecimal unitPrice = unitPriceBase.multiply(BigDecimal.valueOf(multiplier));
+                amount = amount.add(unitPrice);
+                cursor = cursor.plusMinutes(unit);
+            }
+        }
+        if (rule.getDailyCap() != null && amount.compareTo(rule.getDailyCap()) > 0) {
+            amount = rule.getDailyCap();
+        }
+        return amount;
+    }
+
+    private double resolveMultiplier(LocalDateTime dt, List<PricingRuleItem> items) {
+        if (dt == null || items == null || items.isEmpty()) {
+            return 1.0;
+        }
+        boolean weekend = dt.getDayOfWeek().getValue() >= 6;
+        for (PricingRuleItem it : items) {
+            String dayType = it.getDayType();
+            if (!"all".equals(dayType)) {
+                if ("workday".equals(dayType) && weekend) continue;
+                if ("weekend".equals(dayType) && !weekend) continue;
+                if ("holiday".equals(dayType)) continue;
+            }
+            if (it.getStartHour() != null && it.getEndHour() != null) {
+                if (dt.toLocalTime().compareTo(it.getStartHour()) >= 0 && dt.toLocalTime().compareTo(it.getEndHour()) <= 0) {
+                    BigDecimal m = it.getPriceMultiplier();
+                    return m == null ? 1.0 : m.doubleValue();
+                }
+            }
+        }
+        return 1.0;
     }
 }

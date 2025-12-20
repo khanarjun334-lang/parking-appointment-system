@@ -29,6 +29,7 @@ import com.niit.hcw.entity.Coupon;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -65,7 +66,8 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
         if (req.getStartTime().isAfter(req.getEndTime()) || req.getStartTime().isEqual(req.getEndTime())) {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "预约时间不合法");
         }
-        if (req.getStartTime().isBefore(LocalDateTime.now())) {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
+        if (req.getStartTime().isBefore(now)) {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "开始时间不能早于当前时间");
         }
 
@@ -126,12 +128,6 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
         slot.setSlotEnd(req.getEndTime());
         reservationSlotMapper.insert(slot);
 
-        ParkingSpace update = new ParkingSpace();
-        update.setId(spaceId);
-        update.setStatus("reserved");
-        parkingSpaceMapper.updateById(update);
-        updateLotAvailableSpaces(req.getLotId());
-
         return reservation;
     }
 
@@ -147,7 +143,8 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
         if (reservation.getStatus() != null && ("completed".equals(reservation.getStatus()) || "active".equals(reservation.getStatus()))) {
             throw new BusinessException(ResultCode.FAILED, "订单不可取消");
         }
-        if (reservation.getStartTime() != null && reservation.getStartTime().isBefore(LocalDateTime.now())) {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
+        if (reservation.getStartTime() != null && reservation.getStartTime().isBefore(now)) {
             throw new BusinessException(ResultCode.FAILED, "已到开始时间不可取消");
         }
         reservation.setStatus("cancelled");
@@ -161,6 +158,7 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
             update.setId(reservation.getSpaceId());
             update.setStatus("available");
             parkingSpaceMapper.updateById(update);
+            updateLotAvailableSpaces(reservation.getLotId());
         }
         return ok;
     }
@@ -176,7 +174,7 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
     private Long pickAvailableSpace(Long lotId, LocalDateTime start, LocalDateTime end) {
         List<ParkingSpace> spaces = parkingSpaceMapper.selectList(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
-                .eq(ParkingSpace::getStatus, "available"));
+                .in(ParkingSpace::getStatus, "available", "reserved"));
         for (ParkingSpace s : spaces) {
             if (!hasSlotConflict(s.getId(), start, end)) {
                 return s.getId();
@@ -277,7 +275,7 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
     private void updateLotAvailableSpaces(Long lotId) {
         Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
-                .eq(ParkingSpace::getStatus, "available"));
+                .in(ParkingSpace::getStatus, "available", "reserved"));
         ParkingLot update = new ParkingLot();
         update.setId(lotId);
         update.setAvailableSpaces(c == null ? 0 : c.intValue());

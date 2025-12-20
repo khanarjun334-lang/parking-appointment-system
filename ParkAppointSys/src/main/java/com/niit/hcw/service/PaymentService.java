@@ -5,5 +5,5 @@ import com.niit.hcw.entity.*;
 import java.math.BigDecimal;
 
 public interface PaymentService extends IService<Payment> {
-    Payment payOrder(String orderNo, String channel, BigDecimal amount, String callbackJson);
+    Payment payOrder(Long userId, String orderNo, String channel, BigDecimal amount, String callbackJson);
 }

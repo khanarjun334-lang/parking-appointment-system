@@ -24,11 +24,14 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Payment payOrder(String orderNo, String channel, BigDecimal amount, String callbackJson) {
+    public Payment payOrder(Long userId, String orderNo, String channel, BigDecimal amount, String callbackJson) {
         Reservation reservation = reservationMapper.selectOne(new LambdaQueryWrapper<Reservation>()
                 .eq(Reservation::getOrderNo, orderNo));
         if (reservation == null) {
             throw new BusinessException(ResultCode.FAILED, "订单不存在");
+        }
+        if (userId != null && reservation.getUserId() != null && !userId.equals(reservation.getUserId())) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "禁止支付他人订单");
         }
         if (!"PENDING".equals(reservation.getStatus())) {
             throw new BusinessException(ResultCode.FAILED, "订单当前状态不可支付");

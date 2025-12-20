@@ -24,6 +24,8 @@ import com.niit.hcw.service.UserService;
 import com.niit.hcw.entity.User;
 import com.niit.hcw.service.OperatorParkingLotService;
 import com.niit.hcw.entity.OperatorParkingLot;
+import com.niit.hcw.mapper.ParkingSpaceMapper;
+import com.niit.hcw.entity.ParkingSpace;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,6 +45,15 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
     private UserService userService;
     @Autowired
     private OperatorParkingLotService operatorParkingLotService;
+    @Autowired
+    private ParkingSpaceMapper parkingSpaceMapper;
+
+    private Integer computeAvailableSpaces(Long lotId) {
+        Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
+                .eq(ParkingSpace::getLotId, lotId)
+                .in(ParkingSpace::getStatus, "available", "reserved"));
+        return c == null ? 0 : c.intValue();
+    }
     @Override
     @PostMapping
     @Operation(summary = "新增停车场", description = "运营角色创建时自动绑定所属运营商，默认停用待审核")
@@ -143,6 +154,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
                 throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN, "禁止访问其它运营商停车场");
             }
         }
+        lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
         return com.niit.hcw.common.Result.success(lot);
     }
     @Override
@@ -207,6 +219,13 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
             }
         }
         IPage<ParkingLot> page = service.page(new Page<>(current, size), qw);
+        if (page != null && page.getRecords() != null) {
+            for (ParkingLot lot : page.getRecords()) {
+                if (lot != null && lot.getId() != null) {
+                    lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+                }
+            }
+        }
         return Result.success(page);
     }
     @GetMapping("/nearby")
@@ -239,7 +258,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
                 dto.setAddress(lot.getAddress());
                 dto.setLongitude(lot.getLongitude());
                 dto.setLatitude(lot.getLatitude());
-                dto.setAvailableSpaces(lot.getAvailableSpaces());
+                dto.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
                 dto.setTotalSpaces(lot.getTotalSpaces());
                 dto.setRating(lot.getRating());
                 dto.setReviewCount(lot.getReviewCount());

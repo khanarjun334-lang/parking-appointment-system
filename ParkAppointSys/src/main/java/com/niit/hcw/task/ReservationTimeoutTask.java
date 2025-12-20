@@ -55,7 +55,7 @@ public class ReservationTimeoutTask {
                 parkingSpaceMapper.updateById(update);
                 Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
                         .eq(ParkingSpace::getLotId, r.getLotId())
-                        .eq(ParkingSpace::getStatus, "available"));
+                        .in(ParkingSpace::getStatus, "available", "reserved"));
                 ParkingLot lotUpdate = new ParkingLot();
                 lotUpdate.setId(r.getLotId());
                 lotUpdate.setAvailableSpaces(c == null ? 0 : c.intValue());
