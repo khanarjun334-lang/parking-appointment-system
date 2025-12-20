@@ -17,6 +17,7 @@ const API = {
   RESERVATION_DETAIL: '/reservations',
   RESERVATION_CANCEL: '/reservations',
   PAYMENT_PAY: '/payments/pay',
+  ALIPAY_SANDBOX_CREATE: '/payments/alipay/sandbox/create',
   
   UPLOAD: '/files/upload'
 };

@@ -87,16 +87,31 @@ Page({
       success: (r) => {
         if (!r.confirm) return;
         wx.showLoading({ title: '支付中...' });
-        post(API.PAYMENT_PAY, {
+        post(API.ALIPAY_SANDBOX_CREATE, {
           orderNo,
-          channel: 'wechat',
-          amount: payAmount
-        }).then(() => {
+          channel: 'alipay',
+          amount: payAmount,
+          subject: `停车预约订单 ${orderNo}`
+        }).then((res) => {
           wx.hideLoading();
-          wx.showToast({ title: '支付成功', icon: 'success' });
-          this.loadData();
+          const url = res.data;
+          wx.showModal({
+            title: '已生成支付链接',
+            content: `复制链接到浏览器打开完成支付宝沙箱支付：\n${url}\n\n支付完成后返回本页面下拉刷新查看状态。`,
+            confirmText: '复制链接',
+            success: (rr) => {
+              if (!rr.confirm) return;
+              wx.setClipboardData({
+                data: url,
+                success: () => {
+                  wx.showToast({ title: '已复制', icon: 'success' });
+                }
+              });
+            }
+          });
         }).catch(() => {
           wx.hideLoading();
+          this.loadData();
         });
       }
     });
