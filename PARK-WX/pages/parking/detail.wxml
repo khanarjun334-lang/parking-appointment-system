@@ -1,0 +1,94 @@
+<view class="container" wx:if="{{parkingLot}}">
+  <!-- Map Section -->
+  <view class="map-wrapper">
+    <map 
+      id="detailMap" 
+      latitude="{{parkingLot.latitude}}" 
+      longitude="{{parkingLot.longitude}}" 
+      markers="{{markers}}"
+      scale="16"
+      class="detail-map"
+      bindtap="openMap"
+    ></map>
+    <view class="map-nav-btn" bindtap="openMap">
+      <text class="nav-text">📍 导航前往</text>
+    </view>
+  </view>
+  
+  <!-- Info Card (Overlapping Map) -->
+  <view class="info-section">
+    <view class="header-row">
+      <text class="title">{{parkingLot.name}}</text>
+      <view class="rating-badge" wx:if="{{parkingLot.rating}}">
+        <text class="rating-val">{{parkingLot.rating}}</text>
+        <text class="rating-star">★</text>
+      </view>
+    </view>
+    
+    <view class="address-box" bindtap="openMap">
+      <text class="address-text">{{parkingLot.address}}</text>
+      <view class="nav-icon-box">
+        <image class="nav-icon-img" src="/assets/default-parking.png" mode="aspectFit" style="width: 32rpx; height: 32rpx; opacity: 0;"></image> 
+        <!-- Using a transparent placeholder or just css icon if image missing -->
+        <view class="css-nav-icon"></view>
+      </view>
+    </view>
+    
+    <view class="tags-container" wx:if="{{parkingLot.tags}}">
+      <text class="tag-pill" wx:for="{{[parkingLot.tags]}}" wx:key="*this">{{item}}</text>
+    </view>
+  </view>
+
+  <!-- Status Card -->
+  <view class="status-card">
+    <view class="status-inner">
+      <!-- Left: Status Text -->
+      <view class="status-col left-col">
+        <text class="status-label">当前状态</text>
+        <text class="status-text {{parkingLot.availableSpaces > 0 ? 'status-green' : 'status-red'}}">
+          {{parkingLot.availableSpaces > 0 ? '有空位' : '已满'}}
+        </text>
+      </view>
+      
+      <!-- Middle: Available Count (Hero) -->
+      <view class="status-col mid-col">
+        <text class="status-label">可用车位</text>
+        <text class="big-number">{{parkingLot.availableSpaces}}</text>
+      </view>
+      
+      <!-- Right: Total Count -->
+      <view class="status-col right-col">
+        <text class="status-label">总车位</text>
+        <text class="mid-number">{{parkingLot.totalSpaces}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Instructions Card -->
+  <view class="desc-card">
+    <view class="card-title-row">
+      <view class="blue-line"></view>
+      <text class="card-title-text">停车说明</text>
+    </view>
+    <view class="desc-content">
+      <view class="desc-row">
+        <text class="desc-label">收费标准</text>
+        <text class="desc-val">{{parkingLot.priceDesc || '暂无说明'}}</text>
+      </view>
+      <view class="desc-row" wx:if="{{parkingLot.bizHours}}">
+        <text class="desc-label">营业时间</text>
+        <text class="desc-val">{{parkingLot.bizHours}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="footer-spacer"></view>
+  <view class="footer-bar">
+    <view class="footer-left">
+      <text class="footer-tip">需提前预约</text>
+    </view>
+    <button class="reserve-btn" bindtap="handleReserve" disabled="{{parkingLot.availableSpaces <= 0}}">
+      {{parkingLot.availableSpaces > 0 ? '立即预约' : '已满'}}
+    </button>
+  </view>
+</view>

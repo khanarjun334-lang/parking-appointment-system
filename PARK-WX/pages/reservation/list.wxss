@@ -1,0 +1,45 @@
+.container {
+  padding: 20rpx;
+  background-color: #f0f2f5;
+  min-height: 100vh;
+}
+.item {
+  background-color: #fff;
+  border-radius: 10rpx;
+  padding: 20rpx;
+  margin-bottom: 20rpx;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1rpx solid #eee;
+  padding-bottom: 10rpx;
+  margin-bottom: 10rpx;
+}
+.lot-name {
+  font-weight: bold;
+}
+.status {
+  color: #007AFF;
+}
+.row {
+  display: flex;
+  margin-bottom: 5rpx;
+}
+.label {
+  width: 180rpx;
+  color: #999;
+}
+.val {
+  color: #333;
+  flex: 1;
+}
+.price {
+  color: #ff4d4f;
+  font-weight: bold;
+}
+.empty {
+  text-align: center;
+  margin-top: 100rpx;
+  color: #999;
+}

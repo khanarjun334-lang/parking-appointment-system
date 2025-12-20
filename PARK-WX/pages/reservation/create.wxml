@@ -1,0 +1,47 @@
+<view class="container">
+  <view class="form-group">
+    <view class="form-item">
+      <text class="label">停车场</text>
+      <text class="value">{{lotName}}</text>
+    </view>
+    
+    <view class="form-item">
+      <text class="label">车辆</text>
+      <picker bindchange="bindVehicleChange" value="{{vehicleIndex}}" range="{{vehicles}}" range-key="plateNumber" disabled="{{vehicles.length === 0}}">
+        <view class="picker">
+          {{vehicles[vehicleIndex].plateNumber || '从列表选择'}}
+        </view>
+      </picker>
+    </view>
+    <view class="form-item">
+         <text class="label">车牌号</text>
+         <input class="input" placeholder="例如 A88888" value="{{vehiclePlate}}" bindinput="bindPlateInput" />
+    </view>
+    
+    <view class="form-item">
+      <text class="label">开始时间</text>
+      <view class="picker-group">
+        <picker mode="date" value="{{startDate}}" bindchange="bindStartDateChange">
+          <view class="picker">{{startDate}}</view>
+        </picker>
+        <picker mode="time" value="{{startTime}}" bindchange="bindStartTimeChange">
+          <view class="picker">{{startTime}}</view>
+        </picker>
+      </view>
+    </view>
+    
+    <view class="form-item">
+      <text class="label">结束时间</text>
+      <view class="picker-group">
+        <picker mode="date" value="{{endDate}}" bindchange="bindEndDateChange">
+          <view class="picker">{{endDate}}</view>
+        </picker>
+        <picker mode="time" value="{{endTime}}" bindchange="bindEndTimeChange">
+          <view class="picker">{{endTime}}</view>
+        </picker>
+      </view>
+    </view>
+  </view>
+
+  <button class="submit-btn" type="primary" bindtap="submitReservation">确认预约</button>
+</view>

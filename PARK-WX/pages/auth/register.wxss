@@ -1,0 +1,110 @@
+page {
+  background-color: #f7f8fa;
+}
+
+.container {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+
+.header-bg {
+  position: absolute;
+  top: -100rpx;
+  left: -20%;
+  width: 140%;
+  height: 400rpx;
+  background: linear-gradient(135deg, #007AFF, #00c6ff);
+  border-bottom-left-radius: 40%;
+  border-bottom-right-radius: 40%;
+  z-index: 1;
+}
+
+.content {
+  position: relative;
+  z-index: 2;
+  padding: 40rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  margin-top: 60rpx;
+  margin-bottom: 40rpx;
+  color: #fff;
+  text-align: left;
+  padding-left: 20rpx;
+}
+
+.app-name {
+  font-size: 32rpx;
+  opacity: 0.9;
+  letter-spacing: 2rpx;
+}
+
+.welcome {
+  margin-top: 20rpx;
+  font-size: 56rpx;
+  font-weight: 500;
+}
+
+.form-card {
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 50rpx 40rpx;
+  box-shadow: 0 10rpx 40rpx rgba(0, 0, 0, 0.08);
+}
+
+.input-group {
+  margin-bottom: 30rpx;
+}
+
+.label {
+  display: block;
+  font-size: 26rpx;
+  color: #333;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+}
+
+.input {
+  width: 100%;
+  height: 80rpx;
+  background: #f5f7fa;
+  border-radius: 12rpx;
+  padding: 0 30rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  color: #333;
+  transition: all 0.3s;
+}
+
+.input:active, .input:focus {
+  background: #eef6ff;
+  border: 2rpx solid #007AFF;
+}
+
+.placeholder {
+  color: #c0c4cc;
+}
+
+.login-btn {
+  margin-top: 50rpx;
+  background: linear-gradient(90deg, #007AFF, #0056b3);
+  color: #fff;
+  border-radius: 45rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 4rpx;
+  box-shadow: 0 10rpx 20rpx rgba(0, 122, 255, 0.3);
+  border: none;
+}
+
+.login-btn::after {
+  border: none;
+}
+
+.btn-hover {
+  opacity: 0.9;
+  transform: scale(0.98);
+}
