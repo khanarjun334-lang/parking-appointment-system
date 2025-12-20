@@ -5,6 +5,7 @@
       id="detailMap" 
       latitude="{{parkingLot.latitude}}" 
       longitude="{{parkingLot.longitude}}" 
+      show-location="true"
       markers="{{markers}}"
       scale="16"
       class="detail-map"

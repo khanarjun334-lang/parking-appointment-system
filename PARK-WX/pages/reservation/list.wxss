@@ -43,3 +43,25 @@
   margin-top: 100rpx;
   color: #999;
 }
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.btn {
+  padding: 0 24rpx;
+}
+
+.btn-primary {
+  background-color: #007AFF;
+  color: #fff;
+}
+
+.btn-ghost {
+  background-color: #fff;
+  color: #333;
+  border: 1rpx solid #ddd;
+}

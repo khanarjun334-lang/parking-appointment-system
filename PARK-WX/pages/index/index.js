@@ -34,17 +34,19 @@ Page({
   },
 
   initLocationAndLoad() {
-    // Directly use default location (Beihai) to avoid simulator issues
-    this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
-    
-    // Optionally try to get real location silently, but don't force move if it's far
-    // wx.getLocation({
-    //   type: 'gcj02',
-    //   success: (res) => {
-    //     // check distance from Beihai? Or just let user choose manually.
-    //     // For now, strictly respect the user's request to default to Beihai.
-    //   }
-    // });
+    wx.getLocation({
+      type: 'gcj02',
+      success: (res) => {
+        if (res && typeof res.latitude === 'number' && typeof res.longitude === 'number') {
+          this.updateLocationAndLoad(res.latitude, res.longitude, '当前位置');
+          return;
+        }
+        this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
+      },
+      fail: () => {
+        this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
+      }
+    });
   },
 
   updateLocationAndLoad(lat, lng, address) {
@@ -96,8 +98,8 @@ Page({
 
         const markers = list.map(item => ({
           id: item.id,
-          latitude: item.latitude,
-          longitude: item.longitude,
+          latitude: Number(item.latitude),
+          longitude: Number(item.longitude),
           title: item.name,
           width: 30,
           height: 30,

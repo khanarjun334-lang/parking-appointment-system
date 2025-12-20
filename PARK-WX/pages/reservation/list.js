@@ -1,6 +1,11 @@
 const { API } = require('../../config/api.js');
-const { get } = require('../../utils/request.js');
+const { get, post } = require('../../utils/request.js');
 const app = getApp();
+
+function parseLocalDateTime(str) {
+  if (!str) return null;
+  return new Date(String(str).replace('T', ' ').replace(/-/g, '/'));
+}
 
 Page({
   data: {
@@ -30,41 +35,90 @@ Page({
       loading: true
     });
     get(API.RESERVATION_LIST).then((res) => {
-      if (res.code === 200) {
-        const list = (res.data || []).map((item) => {
-          let displayStatus = item.status || '';
-          if (item.status === 'PENDING') {
-            displayStatus = '待支付';
-          } else if (item.status === 'PAID') {
-            displayStatus = '已支付';
-          } else if (item.status === 'active') {
-            displayStatus = '进行中';
-          } else if (item.status === 'completed') {
-            displayStatus = '已完成';
-          } else if (item.status === 'cancelled') {
-            displayStatus = '已取消';
-          } else if (item.status === 'timeout') {
-            displayStatus = '已超时';
-          }
-          return Object.assign({}, item, {
-            displayStatus: displayStatus
-          });
+      const list = (res.data || []).map((item) => {
+        let displayStatus = item.status || '';
+        if (item.status === 'PENDING') {
+          displayStatus = '待支付';
+        } else if (item.status === 'PAID') {
+          displayStatus = '已支付';
+        } else if (item.status === 'active') {
+          displayStatus = '进行中';
+        } else if (item.status === 'completed') {
+          displayStatus = '已完成';
+        } else if (item.status === 'cancelled') {
+          displayStatus = '已取消';
+        } else if (item.status === 'timeout') {
+          displayStatus = '已超时';
+        }
+
+        const startDt = parseLocalDateTime(item.startTime);
+        const now = new Date();
+        now.setSeconds(0, 0);
+        const isFuture = startDt && startDt >= now;
+        const canPay = item.status === 'PENDING';
+        const canCancel = isFuture && (item.status === 'PENDING' || item.status === 'PAID');
+
+        return Object.assign({}, item, {
+          displayStatus,
+          canPay,
+          canCancel
         });
-        this.setData({
-          reservations: list,
-          loading: false
-        });
-      } else {
-        this.setData({
-          loading: false
-        });
-      }
+      });
+      this.setData({
+        reservations: list,
+        loading: false
+      });
       wx.stopPullDownRefresh();
     }).catch(() => {
       this.setData({
         loading: false
       });
       wx.stopPullDownRefresh();
+    });
+  },
+
+  handlePay(e) {
+    const orderNo = e.currentTarget.dataset.orderno;
+    const payAmount = e.currentTarget.dataset.payamount;
+    if (!orderNo) return;
+    wx.showModal({
+      title: '确认支付',
+      content: `支付订单 ${orderNo}，金额 ￥${payAmount}`,
+      success: (r) => {
+        if (!r.confirm) return;
+        wx.showLoading({ title: '支付中...' });
+        post(API.PAYMENT_PAY, {
+          orderNo,
+          channel: 'wechat',
+          amount: payAmount
+        }).then(() => {
+          wx.hideLoading();
+          wx.showToast({ title: '支付成功', icon: 'success' });
+          this.loadData();
+        }).catch(() => {
+          wx.hideLoading();
+        });
+      }
+    });
+  },
+
+  handleCancel(e) {
+    const orderNo = e.currentTarget.dataset.orderno;
+    if (!orderNo) return;
+    wx.showModal({
+      title: '取消预约',
+      content: `确认取消订单 ${orderNo}？`,
+      success: (r) => {
+        if (!r.confirm) return;
+        wx.showLoading({ title: '取消中...' });
+        post(`${API.RESERVATION_CANCEL}/${orderNo}/cancel`, {}).then(() => {
+          wx.hideLoading();
+          wx.showToast({ title: '已取消', icon: 'success' });
+          this.loadData();
+        }).catch(() => {
+          wx.hideLoading();
+        });
+      }
     });
   },
 

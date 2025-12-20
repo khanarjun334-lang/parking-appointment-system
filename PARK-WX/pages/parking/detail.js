@@ -20,12 +20,15 @@ Page({
   loadDetail(id) {
     get(`${API.PARKING_DETAIL}/${id}`).then(res => {
       if (res.code === 200) {
-        const lot = res.data;
+        const lot = Object.assign({}, res.data, {
+          latitude: Number(res.data.latitude),
+          longitude: Number(res.data.longitude)
+        });
         // Create marker for the parking lot
         const markers = [{
           id: lot.id,
-          latitude: Number(lot.latitude),
-          longitude: Number(lot.longitude),
+          latitude: lot.latitude,
+          longitude: lot.longitude,
           width: 30,
           height: 30,
           callout: {

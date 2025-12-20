@@ -1,6 +1,32 @@
 const { API } = require('../../config/api.js');
 const { post, get } = require('../../utils/request.js');
 
+function pad2(n) {
+  return n.toString().padStart(2, '0');
+}
+
+function formatDate(d) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function formatTime(d) {
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function parseLocalDateTime(dateStr, timeStr) {
+  return new Date(`${dateStr} ${timeStr}:00`.replace(/-/g, '/'));
+}
+
+function floorToMinute(d) {
+  const x = new Date(d.getTime());
+  x.setSeconds(0, 0);
+  return x;
+}
+
+function addMinutes(d, minutes) {
+  return new Date(d.getTime() + minutes * 60 * 1000);
+}
+
 Page({
   data: {
     lotId: null,
@@ -16,24 +42,16 @@ Page({
 
   onLoad(options) {
     const now = new Date();
-    // Round to next hour?
-    
-    const year = now.getFullYear();
-    const month = (now.getMonth() + 1).toString().padStart(2, '0');
-    const day = now.getDate().toString().padStart(2, '0');
-    const hour = now.getHours().toString().padStart(2, '0');
-    const minute = now.getMinutes().toString().padStart(2, '0');
-    
-    const nextHour = (now.getHours() + 1) % 24;
-    const nextHourStr = nextHour.toString().padStart(2, '0');
-    
+    const startDt = addMinutes(floorToMinute(now), 1);
+    const endDt = addMinutes(startDt, 60);
+
     this.setData({
       lotId: options.parkingId,
       lotName: options.parkingName,
-      startDate: `${year}-${month}-${day}`,
-      startTime: `${hour}:${minute}`,
-      endDate: `${year}-${month}-${day}`,
-      endTime: `${nextHourStr}:${minute}`
+      startDate: formatDate(startDt),
+      startTime: formatTime(startDt),
+      endDate: formatDate(endDt),
+      endTime: formatTime(endDt)
     });
     
     this.loadVehicles();
@@ -42,14 +60,19 @@ Page({
   loadVehicles() {
     get(API.USER_VEHICLES).then(res => {
       if (res.code === 200) {
-        this.setData({ vehicles: res.data });
-        if (res.data.length > 0) {
+        const vehicles = (res.data || []).map(v => {
+          return Object.assign({}, v, {
+            plateNumber: v.plateNumber || v.plateNo || v.plate || v.vehiclePlate || ''
+          });
+        });
+        this.setData({ vehicles });
+        if (vehicles.length > 0) {
            // Find default or select first
-           const defaultIdx = res.data.findIndex(v => v.isDefault === 1);
+           const defaultIdx = vehicles.findIndex(v => v.isDefault === 1);
            const idx = defaultIdx >= 0 ? defaultIdx : 0;
            this.setData({ 
              vehicleIndex: idx,
-             vehiclePlate: res.data[idx].plateNumber
+             vehiclePlate: vehicles[idx].plateNumber
            });
         }
       }
@@ -60,14 +83,45 @@ Page({
     const idx = e.detail.value;
     this.setData({
       vehicleIndex: idx,
-      vehiclePlate: this.data.vehicles[idx].plateNumber
+      vehiclePlate: (this.data.vehicles[idx] && this.data.vehicles[idx].plateNumber) || ''
     });
   },
 
-  bindStartDateChange(e) { this.setData({ startDate: e.detail.value }); },
-  bindStartTimeChange(e) { this.setData({ startTime: e.detail.value }); },
-  bindEndDateChange(e) { this.setData({ endDate: e.detail.value }); },
-  bindEndTimeChange(e) { this.setData({ endTime: e.detail.value }); },
+  normalizeTimes() {
+    const now = floorToMinute(new Date());
+    let startDt = parseLocalDateTime(this.data.startDate, this.data.startTime);
+    if (startDt < now) {
+      startDt = now;
+    }
+    let endDt = parseLocalDateTime(this.data.endDate, this.data.endTime);
+    if (endDt <= startDt) {
+      endDt = addMinutes(startDt, 60);
+    }
+
+    const nextStartDate = formatDate(startDt);
+    const nextStartTime = formatTime(startDt);
+    const nextEndDate = formatDate(endDt);
+    const nextEndTime = formatTime(endDt);
+
+    if (
+      nextStartDate !== this.data.startDate ||
+      nextStartTime !== this.data.startTime ||
+      nextEndDate !== this.data.endDate ||
+      nextEndTime !== this.data.endTime
+    ) {
+      this.setData({
+        startDate: nextStartDate,
+        startTime: nextStartTime,
+        endDate: nextEndDate,
+        endTime: nextEndTime
+      });
+    }
+  },
+
+  bindStartDateChange(e) { this.setData({ startDate: e.detail.value }, () => this.normalizeTimes()); },
+  bindStartTimeChange(e) { this.setData({ startTime: e.detail.value }, () => this.normalizeTimes()); },
+  bindEndDateChange(e) { this.setData({ endDate: e.detail.value }, () => this.normalizeTimes()); },
+  bindEndTimeChange(e) { this.setData({ endTime: e.detail.value }, () => this.normalizeTimes()); },
   
   bindPlateInput(e) {
       this.setData({ vehiclePlate: e.detail.value });
@@ -83,9 +137,18 @@ Page({
     const end = `${this.data.endDate} ${this.data.endTime}:00`;
 
     // Simple validation
-    if (new Date(start.replace(/-/g, '/')) >= new Date(end.replace(/-/g, '/'))) {
+    const startDt = new Date(start.replace(/-/g, '/'));
+    const endDt = new Date(end.replace(/-/g, '/'));
+    if (startDt >= endDt) {
        wx.showToast({ title: '结束时间必须晚于开始时间', icon: 'none' });
        return;
+    }
+    const now = new Date();
+    now.setSeconds(0, 0);
+    if (startDt < now) {
+      wx.showToast({ title: '开始时间不能早于当前时间', icon: 'none' });
+      this.normalizeTimes();
+      return;
     }
 
     const data = {

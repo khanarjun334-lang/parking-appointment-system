@@ -22,10 +22,19 @@
           <text class="label">结束时间：</text>
           <text class="val">{{item.endTime}}</text>
         </view>
+        <view class="row" wx:if="{{item.payAmount}}">
+          <text class="label">应付：</text>
+          <text class="val price">￥{{item.payAmount}}</text>
+        </view>
         <view class="row" wx:if="{{item.totalAmount}}">
           <text class="label">金额：</text>
           <text class="val price">￥{{item.totalAmount}}</text>
         </view>
+      </view>
+
+      <view class="actions" wx:if="{{item.canPay || item.canCancel}}">
+        <button class="btn btn-primary" size="mini" wx:if="{{item.canPay}}" data-orderno="{{item.orderNo}}" data-payamount="{{item.payAmount}}" bindtap="handlePay">去支付</button>
+        <button class="btn btn-ghost" size="mini" wx:if="{{item.canCancel}}" data-orderno="{{item.orderNo}}" bindtap="handleCancel">取消预约</button>
       </view>
     </view>
   </view>

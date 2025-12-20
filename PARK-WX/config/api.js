@@ -15,6 +15,8 @@ const API = {
   RESERVATION_CREATE: '/reservations/place-order',
   RESERVATION_LIST: '/reservations/my',
   RESERVATION_DETAIL: '/reservations',
+  RESERVATION_CANCEL: '/reservations',
+  PAYMENT_PAY: '/payments/pay',
   
   UPLOAD: '/files/upload'
 };
