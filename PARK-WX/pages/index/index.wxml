@@ -6,12 +6,18 @@
       class="map" 
       longitude="{{longitude}}" 
       latitude="{{latitude}}" 
-      show-location="true"
       scale="14" 
       markers="{{markers}}" 
       bindmarkertap="onMarkerTap"
       bindregionchange="onRegionChange"
     >
+      <cover-view class="search-box">
+        <cover-view class="search-bar">
+          <cover-view class="search-icon">🔍</cover-view>
+          <cover-view class="search-placeholder">搜索停车场</cover-view>
+        </cover-view>
+      </cover-view>
+
       <!-- Manual Location Control -->
       <cover-view class="location-control">
         <cover-view class="location-btn-wrapper" bindtap="chooseLocation">
@@ -19,14 +25,6 @@
         </cover-view>
       </cover-view>
     </map>
-  </view>
-
-  <!-- Search Bar -->
-  <view class="search-box">
-    <view class="search-bar">
-      <icon type="search" size="16" color="#999"/>
-      <input placeholder="搜索停车场" disabled />
-    </view>
   </view>
 
   <!-- Parking List Panel -->
@@ -47,9 +45,7 @@
           <text class="parking-address">{{item.address}}</text>
           <view class="parking-status-row">
             <view class="tags">
-              <text class="status-tag {{item.availableSpaces > 0 ? 'available' : 'full'}}">
-                {{item.availableSpaces > 0 ? '有空位' : '已满'}}
-              </text>
+              <text class="status-tag {{item.availableSpaces > 0 ? 'available' : 'full'}}">{{item.availableSpaces > 0 ? '有空位' : '已满'}}</text>
               <text class="spaces-tag">剩余 {{item.availableSpaces}}</text>
             </view>
             <text class="price">{{item.priceDesc || '￥5/小时'}}</text>

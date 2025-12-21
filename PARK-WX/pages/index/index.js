@@ -12,41 +12,115 @@ Page({
     markers: [],
     latitude: DEFAULT_LAT,
     longitude: DEFAULT_LNG,
-    currentAddress: '正在定位...',
-    loading: false
+    currentAddress: '北海市 (默认)',
+    loading: false,
+    blueDotPath: ''
   },
 
   onLoad() {
-    this.initLocationAndLoad();
+    this.createBlueDot();
+    this.initHomeLocation();
   },
 
-    createBlueDot() {
-    const fs = wx.getFileSystemManager();
-    const filePath = `${wx.env.USER_DATA_PATH}/blue-marker.png`;
-    // High quality Blue Pin Marker Base64
-    const data = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAAB1NX85AAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAAAEZ0FNQQAAsY8L/GEFAAAACXBIWXMAAA7DAAAOwwHHb6hkAAAEZklEQVRYR+2YTUwcZRjH/8/O7CwLyy5sYQvIg1hKKZRCDW001qQmPPVGE09NMKyJRtOYeDDx0njrhZMmGifd0wZPLXjTeDAmXkz10kRNrFZK+QG1lIVd2N3ZnXn8n2GXfVh2Z5Vd4knO7DzfzP/5v8/7vO8D/2f4XwX+V4F/K/BMbW1t/4MHDz4fGRkZ/V8Fqmpra5u2t7cfdF13wDTNDrfbPeXxeF4ZHx//cVkFqqur39nc3HzLdd12g8EAn88HwzCg6zoMwwDLsqCqKkzThGEYiMVi0DSNzc/P/6yq6u2RkZGxZRU4c+bM45FIZJ/X64XP50NNTQ2qq6vh9XrhcrmgKAo4jgPLsrAsC4ZhwLIsxONxLC8vY35+Hpubm4cGBwdfXFaBxsZG5+zs7C+BQODxmpqa4Pr6etTX16OyshKSJEGWZQiCAM7fT3l5uX0eWJaFqqqIRqOYnZ3F3NwcEonE10ePHv320aNHi8sqcPLkyT+i0ejTfr//qfr6etTU1KCqqgpVVVUQBAFSWQaTzYLMZMDyPDSeB8/zEAQBoigikUjAMAw7h+FwGLOzs4jH498dO3bszNzc3OKyCrS2tn4+Nzd3yufzoba2FnV1daivr0dVVRVkWYbM8xAyGcjJJEhNgyRJEAQBgUAAkiRBVdUdAgvRaBSLi4uIRqNf9/f3f3Xv3r2lZRXw+/29uq4/VlVVBZ/PB5/PB5/PB1mWIYoiBEGASCSQ13U7B5IkQRRFyLIMXdfhcrl2CNi5W1tbmJmZwcTEBIO9PjIyMr6sAk1NTY6qqn2SJNlCVlVVoaKiwq58WZbB8zwEnoecSkFMp+3zQJZlCIJgnwO2bdtC1jQNyWQS09PTmJqaYtD7BwcHHy+rgNfrfSabzT5WUVFhC6mqqoIsy5AkCaIoQhAE8DwPMZWCmkzCMAwIggBBECDLMjjO/q9gG89kMkgkEpiensbExARDvTcyMvLHsgrU1tY+v7m5+azH40FdXR0aGhpQV1cHSZIgCAIEQYAsy+B5HkIqBSWVgmVZ4HkeoiTaQrbgTz/Z0zQNyWQS4+PjmJiYYKi3R0ZGFpdVwOVynVJVtZ3jONTW1qKxsRE1NTWQZRmCIIDneXAcB57nIaZSUNI0MAwDjuMgSRIEQdwhYOfatg1VVTE9PY2xsbF5Xdc7BwcH/1lWAZfL9Yqu609IkgS/34+GhgZUV1dDEEQIggiO48BxHASOh5JKQUmn7RyQJAmiKNpCtm3bQjYMA6qqYnp6GmNjY/OmaXZ+8cUXfyy7gCiKzxiG0cHzPBoaGtDY2AifzweO48DzHASOg5BOQ0mnwTAMeJ6HJEkQBAEcZ//TsA1v2zaSySTGx8cxNja2YBjGq6Ojo48tq4Asy8/ouq7Lsgx/fT3q6+vh8/nAcRx4ngfP8xAyGcjJJAxdhyAIkCQJHMfBtm0YhgHDMHa+x/r6Osbu38fExMS6aZqnBwcH/1hWAf6f4t8K/AdcT0J/QfW6XAAAAABJRU5ErkJggg==';
-    try {
-      fs.writeFileSync(filePath, data, 'base64');
-      this.setData({ blueDotPath: filePath });
-    } catch (e) {
-      console.error('Failed to create blue marker', e);
+  onShow() {
+    const lat = this.data.latitude;
+    const lng = this.data.longitude;
+    if (typeof lat === 'number' && typeof lng === 'number') {
+      this.loadNearby(lat, lng);
     }
   },
 
-  initLocationAndLoad() {
+  initHomeLocation() {
+    const saved = wx.getStorageSync('homeLocation');
+    if (saved && saved.latitude && saved.longitude) {
+      const lat = Number(saved.latitude);
+      const lng = Number(saved.longitude);
+      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        this.updateLocationAndLoad(lat, lng, saved.address || '已选位置');
+        return;
+      }
+    }
+
+    let platform = '';
+    try {
+      platform = wx.getSystemInfoSync().platform || '';
+    } catch (e) {}
+
+    if (platform === 'devtools') {
+      this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
+      return;
+    }
+
+    this.initByCurrentLocation();
+  },
+
+  initByCurrentLocation() {
     wx.getLocation({
       type: 'gcj02',
       success: (res) => {
-        if (res && typeof res.latitude === 'number' && typeof res.longitude === 'number') {
-          this.updateLocationAndLoad(res.latitude, res.longitude, '当前位置');
+        const lat = Number(res.latitude);
+        const lng = Number(res.longitude);
+        if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+          this.updateLocationAndLoad(lat, lng, '当前位置');
           return;
         }
-        this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
+        this.loadSavedOrDefault();
       },
-      fail: () => {
-        this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
+      fail: (err) => {
+        const errMsg = err && err.errMsg ? String(err.errMsg) : '';
+        if (errMsg.includes('auth deny') || errMsg.includes('authorize no response')) {
+          wx.showModal({
+            title: '需要定位权限',
+            content: '开启定位后才能在地图上显示当前位置',
+            confirmText: '去设置',
+            success: (modalRes) => {
+              if (modalRes.confirm) {
+                wx.openSetting({
+                  success: () => {
+                    this.initByCurrentLocation();
+                  },
+                  fail: () => {
+                    this.loadSavedOrDefault();
+                  }
+                });
+              } else {
+                this.loadSavedOrDefault();
+              }
+            },
+            fail: () => {
+              this.loadSavedOrDefault();
+            }
+          });
+          return;
+        }
+
+        wx.showToast({ title: '无法获取当前位置', icon: 'none' });
+        this.loadSavedOrDefault();
       }
     });
+  },
+
+  loadSavedOrDefault() {
+    const saved = wx.getStorageSync('homeLocation');
+    if (saved && saved.latitude && saved.longitude) {
+      const lat = Number(saved.latitude);
+      const lng = Number(saved.longitude);
+      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        this.updateLocationAndLoad(lat, lng, saved.address || '已选位置');
+        return;
+      }
+    }
+    this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
+  },
+
+  createBlueDot() {
+    const iconPath = '/assets/home-active.png';
+    this.blueDotPath = iconPath;
+    this.setData({ blueDotPath: iconPath });
+  },
+
+  initLocationAndLoad() {
+    this.updateLocationAndLoad(DEFAULT_LAT, DEFAULT_LNG, '北海市 (默认)');
   },
 
   updateLocationAndLoad(lat, lng, address) {
@@ -58,7 +132,25 @@ Page({
       updateData.currentAddress = address;
     }
     this.setData(updateData);
+    this.refreshLocationMarker(lat, lng);
     this.loadNearby(lat, lng);
+  },
+
+  refreshLocationMarker(lat, lng) {
+    const blueDotPath = this.blueDotPath || this.data.blueDotPath;
+    const locationMarker = {
+      id: 999999,
+      latitude: Number(lat),
+      longitude: Number(lng),
+      width: 28,
+      height: 28,
+      zIndex: 999,
+      anchor: { x: 0.5, y: 0.5 }
+    };
+    if (blueDotPath) {
+      locationMarker.iconPath = blueDotPath;
+    }
+    this.setData({ markers: [locationMarker] });
   },
 
   chooseLocation() {
@@ -69,6 +161,7 @@ Page({
         if (res.latitude && res.longitude) {
           const address = res.name || res.address || '已选位置';
           this.updateLocationAndLoad(res.latitude, res.longitude, address);
+          wx.setStorageSync('homeLocation', { latitude: res.latitude, longitude: res.longitude, address });
           
           // Removed moveToLocation as it causes crashes in simulator
         }
@@ -80,11 +173,15 @@ Page({
   },
 
   loadNearby(latitude, longitude) {
+    this.nearbyRequestId = (this.nearbyRequestId || 0) + 1;
+    const requestId = this.nearbyRequestId;
+
     get(API.PARKING_NEARBY, {
       latitude,
       longitude,
       radiusKm: 50 // Increased radius to ensure coverage
     }).then(res => {
+      if (requestId !== this.nearbyRequestId) return;
       if (res.code === 200) {
         let list = res.data || [];
         
@@ -112,6 +209,29 @@ Page({
           }
         }));
 
+        const blueDotPath = this.blueDotPath || this.data.blueDotPath;
+        if (blueDotPath) {
+          markers.push({
+            id: 999999,
+            latitude: Number(latitude),
+            longitude: Number(longitude),
+            width: 28,
+            height: 28,
+            iconPath: blueDotPath,
+            zIndex: 999,
+            anchor: { x: 0.5, y: 0.5 }
+          });
+        } else {
+          markers.push({
+            id: 999999,
+            latitude: Number(latitude),
+            longitude: Number(longitude),
+            width: 30,
+            height: 30,
+            zIndex: 999
+          });
+        }
+
         this.setData({
           parkingLots: list,
           markers: markers,
@@ -122,6 +242,7 @@ Page({
       }
       wx.stopPullDownRefresh();
     }).catch(() => {
+      if (requestId !== this.nearbyRequestId) return;
       this.setData({ loading: false });
       wx.stopPullDownRefresh();
     });

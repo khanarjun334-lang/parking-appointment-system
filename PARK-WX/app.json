@@ -6,6 +6,7 @@
     "pages/logs/logs",
     "pages/parking/detail",
     "pages/reservation/create",
+    "pages/route/index",
     "pages/auth/login",
     "pages/auth/register"
   ],
