@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.niit.hcw.dto.ReservationCreateRequest;
 import com.niit.hcw.entity.ParkingSpace;
 import com.niit.hcw.entity.PricingRule;
@@ -73,7 +74,16 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
 
         Long spaceId = req.getSpaceId();
         if (spaceId == null) {
-            spaceId = pickAvailableSpace(req.getLotId(), req.getStartTime(), req.getEndTime());
+            for (int i = 0; i < 3; i++) {
+                Long picked = pickAvailableSpace(req.getLotId(), req.getStartTime(), req.getEndTime());
+                if (picked == null) {
+                    break;
+                }
+                if (reserveSpace(req.getLotId(), picked)) {
+                    spaceId = picked;
+                    break;
+                }
+            }
             if (spaceId == null) {
                 throw new BusinessException(ResultCode.PARKING_SPACE_FULL, "无可用车位");
             }
@@ -82,12 +92,15 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
             if (space == null || !space.getLotId().equals(req.getLotId())) {
                 throw new BusinessException(ResultCode.PARKING_LOT_NOT_EXIST, "车位不存在或不属于该停车场");
             }
-            if (!"available".equals(space.getStatus()) && !"reserved".equals(space.getStatus())) {
+            if (!"available".equals(space.getStatus())) {
                 throw new BusinessException("车位不可用");
             }
             boolean conflict = hasSlotConflict(spaceId, req.getStartTime(), req.getEndTime());
             if (conflict) {
                 throw new BusinessException(ResultCode.RESERVATION_CONFLICT, "该时段已被占用");
+            }
+            if (!reserveSpace(req.getLotId(), spaceId)) {
+                throw new BusinessException(ResultCode.PARKING_SPACE_FULL, "车位已被占用");
             }
         }
 
@@ -127,6 +140,7 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
         slot.setSlotStart(req.getStartTime());
         slot.setSlotEnd(req.getEndTime());
         reservationSlotMapper.insert(slot);
+        updateLotAvailableSpaces(reservation.getLotId());
 
         return reservation;
     }
@@ -174,13 +188,22 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
     private Long pickAvailableSpace(Long lotId, LocalDateTime start, LocalDateTime end) {
         List<ParkingSpace> spaces = parkingSpaceMapper.selectList(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
-                .in(ParkingSpace::getStatus, "available", "reserved"));
+                .eq(ParkingSpace::getStatus, "available"));
         for (ParkingSpace s : spaces) {
             if (!hasSlotConflict(s.getId(), start, end)) {
                 return s.getId();
             }
         }
         return null;
+    }
+
+    private boolean reserveSpace(Long lotId, Long spaceId) {
+        LambdaUpdateWrapper<ParkingSpace> uw = new LambdaUpdateWrapper<>();
+        uw.set(ParkingSpace::getStatus, "reserved")
+                .eq(ParkingSpace::getId, spaceId)
+                .eq(ParkingSpace::getLotId, lotId)
+                .eq(ParkingSpace::getStatus, "available");
+        return parkingSpaceMapper.update(null, uw) > 0;
     }
 
     private BigDecimal calculateAmount(Long lotId, LocalDateTime start, LocalDateTime end) {
@@ -275,7 +298,7 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
     private void updateLotAvailableSpaces(Long lotId) {
         Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
-                .in(ParkingSpace::getStatus, "available", "reserved"));
+                .eq(ParkingSpace::getStatus, "available"));
         ParkingLot update = new ParkingLot();
         update.setId(lotId);
         update.setAvailableSpaces(c == null ? 0 : c.intValue());

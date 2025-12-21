@@ -15,4 +15,6 @@ public interface PaymentService extends IService<Payment> {
     boolean handleAlipaySandboxNotify(Map<String, String> params);
 
     boolean handleAlipaySandboxReturn(Map<String, String> params);
+
+    Reservation syncAlipaySandboxTrade(Long userId, String orderNo);
 }

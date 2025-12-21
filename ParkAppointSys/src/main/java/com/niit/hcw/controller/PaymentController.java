@@ -16,6 +16,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import java.util.Map;
+import java.util.HashMap;
 
 @RestController
 @Tag(name = "PaymentController-支付接口", description = "支付记录与对账管理")
@@ -67,6 +68,17 @@ public class PaymentController extends BaseController<PaymentService, Payment> {
                 + "<div>状态：" + (status == null ? "" : escapeHtml(status)) + "</div>"
                 + "<div>落库：" + (handled ? "success" : "skip") + "</div>"
                 + "</body></html>";
+    }
+
+    @GetMapping("/alipay/sandbox/sync")
+    @Operation(summary = "支付宝沙箱-主动同步订单状态", description = "通过 alipay.trade.query 查询并同步订单状态")
+    public Result<Map<String, Object>> alipaySandboxSync(@RequestParam String orderNo) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        Reservation reservation = service.syncAlipaySandboxTrade(userId, orderNo);
+        Map<String, Object> out = new HashMap<>();
+        out.put("reservation", reservation);
+        out.put("status", reservation == null ? null : reservation.getStatus());
+        return Result.success(out);
     }
 
     private String escapeHtml(String s) {

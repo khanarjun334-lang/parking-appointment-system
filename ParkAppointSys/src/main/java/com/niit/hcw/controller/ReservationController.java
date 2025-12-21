@@ -124,4 +124,42 @@ public class ReservationController extends BaseController<ReservationService, Re
         java.util.List<Reservation> list = service.list(new LambdaQueryWrapper<Reservation>().eq(Reservation::getUserId, userId));
         return Result.success(list);
     }
+
+    @GetMapping("/order/{orderNo}")
+    @Operation(summary = "订单详情(按订单号)", description = "返回当前登录用户可访问的订单信息")
+    public Result<Reservation> getByOrderNo(@PathVariable String orderNo) {
+        StpUtil.checkLogin();
+        Reservation r = service.getOne(new LambdaQueryWrapper<Reservation>().eq(Reservation::getOrderNo, orderNo));
+        if (r == null) {
+            return Result.success(null);
+        }
+
+        if (StpUtil.hasRole("admin")) {
+            return Result.success(r);
+        }
+
+        Long userId = StpUtil.getLoginIdAsLong();
+        if (StpUtil.hasRole("operator")) {
+            User u = userService.getById(userId);
+            if (u == null || u.getOperatorId() == null) {
+                throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN);
+            }
+            List<Long> mappedIds = operatorParkingLotService.list(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<OperatorParkingLot>()
+                    .eq(OperatorParkingLot::getOperatorId, u.getOperatorId()))
+                    .stream().map(OperatorParkingLot::getLotId).collect(Collectors.toList());
+            List<ParkingLot> ownedLots = parkingLotService.list(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ParkingLot>()
+                    .eq(ParkingLot::getOperatorId, u.getOperatorId()));
+            Set<Long> unionIds = new HashSet<>(mappedIds);
+            unionIds.addAll(ownedLots.stream().map(ParkingLot::getId).collect(Collectors.toSet()));
+            if (!unionIds.contains(r.getLotId())) {
+                throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN);
+            }
+            return Result.success(r);
+        }
+
+        if (r.getUserId() == null || !r.getUserId().equals(userId)) {
+            throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN);
+        }
+        return Result.success(r);
+    }
 }

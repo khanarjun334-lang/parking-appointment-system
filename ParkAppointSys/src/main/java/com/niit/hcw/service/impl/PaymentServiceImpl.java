@@ -69,6 +69,9 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
     @Value("${alipay.sandbox.redirect-base-url:http://localhost:8080/api/payments/alipay/sandbox/redirect}")
     private String alipaySandboxRedirectBaseUrl;
 
+    @Value("${alipay.sandbox.seller-id:}")
+    private String alipaySandboxSellerId;
+
     private static final String ALIPAY_SANDBOX_GATEWAY = "https://openapi-sandbox.dl.alipaydev.com/gateway.do";
     private static final String PAY_TOKEN_KEY_PREFIX = "alipay:sandbox:paytoken:";
     private static final DateTimeFormatter ALIPAY_TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -187,6 +190,14 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         }
         BigDecimal payAmount = reservation.getPayAmount() == null ? BigDecimal.ZERO : reservation.getPayAmount();
         ensureInitPayment(orderNo, payAmount, "alipay");
+        if (payAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            payOrder(reservation.getUserId(), orderNo, "alipay", payAmount, "{\"autoPaid\":true}");
+            return "<!doctype html><html><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><link rel=\"icon\" href=\"data:,\"/></head><body style=\"font-family:Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;\">"
+                    + "<h2>支付成功</h2>"
+                    + "<div>订单号：" + escapeHtml(orderNo) + "</div>"
+                    + "<div>金额：0.00（无需支付，已自动完成）</div>"
+                    + "</body></html>";
+        }
         String realSubject = (subject == null || subject.trim().isEmpty()) ? ("停车预约订单" + orderNo) : subject;
         return buildAlipayPagePayForm(orderNo, payAmount, realSubject);
     }
@@ -266,8 +277,33 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         return applyAlipaySandboxTradeResult(outTradeNo, tradeNo, tradeStatus, totalAmountStr, merged);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Reservation syncAlipaySandboxTrade(Long userId, String orderNo) {
+        ensureAlipaySandboxConfigured();
+        if (isBlank(orderNo)) {
+            throw new BusinessException(ResultCode.FAILED, "订单号不能为空");
+        }
+        Reservation reservation = reservationMapper.selectOne(new LambdaQueryWrapper<Reservation>().eq(Reservation::getOrderNo, orderNo));
+        if (reservation == null) {
+            return null;
+        }
+        if (userId != null && reservation.getUserId() != null && !userId.equals(reservation.getUserId())) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "禁止同步他人订单");
+        }
+        if (!"PENDING".equals(reservation.getStatus())) {
+            return reservation;
+        }
+        Map<String, String> q = queryAlipayTrade(orderNo, null);
+        if (q == null || isBlank(q.get("trade_status"))) {
+            return reservation;
+        }
+        applyAlipaySandboxTradeResult(orderNo, q.get("trade_no"), q.get("trade_status"), q.get("total_amount"), q);
+        return reservationMapper.selectOne(new LambdaQueryWrapper<Reservation>().eq(Reservation::getOrderNo, orderNo));
+    }
+
     private void ensureAlipaySandboxConfigured() {
-        if (isBlank(alipaySandboxAppId) || isBlank(alipaySandboxPrivateKey) || isBlank(alipaySandboxPublicKey) || isBlank(alipaySandboxNotifyUrl)
+        if (isBlank(alipaySandboxAppId) || isBlank(alipaySandboxPrivateKey) || isBlank(alipaySandboxPublicKey)
                 || isPlaceholder(alipaySandboxAppId) || isPlaceholder(alipaySandboxPrivateKey) || isPlaceholder(alipaySandboxPublicKey)) {
             throw new BusinessException(ResultCode.FAILED, "支付宝沙箱未配置，请设置 alipay.sandbox.app-id/private-key/alipay-public-key");
         }
@@ -470,6 +506,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         biz.put("product_code", "FAST_INSTANT_TRADE_PAY");
         biz.put("total_amount", amt);
         biz.put("subject", subject);
+        biz.put("timeout_express", "15m");
+        if (!isBlank(alipaySandboxSellerId)) {
+            biz.put("seller_id", alipaySandboxSellerId.trim());
+        }
         String bizContent;
         try {
             bizContent = objectMapper.writeValueAsString(biz);
@@ -485,7 +525,9 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         params.put("sign_type", "RSA2");
         params.put("timestamp", LocalDateTime.now().format(ALIPAY_TS_FMT));
         params.put("version", "1.0");
-        params.put("notify_url", alipaySandboxNotifyUrl);
+        if (!isBlank(alipaySandboxNotifyUrl)) {
+            params.put("notify_url", alipaySandboxNotifyUrl);
+        }
         if (!isBlank(alipaySandboxReturnUrl)) {
             params.put("return_url", alipaySandboxReturnUrl);
         }
@@ -506,6 +548,7 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
                 .append("<link rel=\"icon\" href=\"data:,\"/>")
                 .append("</head><body style=\"font-family:Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;\">");
         html.append("<h3>正在跳转支付宝沙箱收银台...</h3>");
+        html.append("<div style=\"color:#666;margin:8px 0 6px;\">提示：沙箱环境请使用沙箱版支付宝/沙箱买家账号支付；使用正式支付宝App可能出现 ACCOUNT_PAY_APPLY_FAIL。</div>");
         html.append("<div style=\"color:#666;margin:8px 0 16px;\">如未自动跳转，请点击下方按钮。</div>");
         html.append("<form id=\"alipaysubmit\" name=\"alipaysubmit\" action=\"").append(ALIPAY_SANDBOX_GATEWAY).append("?charset=utf-8\" method=\"POST\">");
         for (Map.Entry<String, String> e : params.entrySet()) {

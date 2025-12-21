@@ -51,7 +51,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
     private Integer computeAvailableSpaces(Long lotId) {
         Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
-                .in(ParkingSpace::getStatus, "available", "reserved"));
+                .eq(ParkingSpace::getStatus, "available"));
         return c == null ? 0 : c.intValue();
     }
     @Override
@@ -121,12 +121,27 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
                 List<ParkingLot> lots = unionIds.isEmpty()
                         ? java.util.Collections.emptyList()
                         : service.list(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ParkingLot>().in(ParkingLot::getId, unionIds));
+                if (lots != null) {
+                    for (ParkingLot lot : lots) {
+                        if (lot != null && lot.getId() != null) {
+                            lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+                        }
+                    }
+                }
                 return com.niit.hcw.common.Result.success(lots);
             } else {
                 return com.niit.hcw.common.Result.success(java.util.Collections.emptyList());
             }
         }
-        return com.niit.hcw.common.Result.success(service.list());
+        List<ParkingLot> lots = service.list();
+        if (lots != null) {
+            for (ParkingLot lot : lots) {
+                if (lot != null && lot.getId() != null) {
+                    lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+                }
+            }
+        }
+        return com.niit.hcw.common.Result.success(lots);
     }
     @Override
     @GetMapping("/{id}")

@@ -119,7 +119,7 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
     private void updateLotAvailableSpaces(Long lotId) {
         Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
-                .in(ParkingSpace::getStatus, "available", "reserved"));
+                .eq(ParkingSpace::getStatus, "available"));
         ParkingLot update = new ParkingLot();
         update.setId(lotId);
         update.setAvailableSpaces(c == null ? 0 : c.intValue());
