@@ -2,6 +2,7 @@
   "pages": [
     "pages/index/index",
     "pages/reservation/list",
+    "pages/order/list",
     "pages/profile/index",
     "pages/logs/logs",
     "pages/parking/detail",
@@ -29,6 +30,10 @@
       {
         "pagePath": "pages/reservation/list",
         "text": "预约"
+      },
+      {
+        "pagePath": "pages/order/list",
+        "text": "订单"
       },
       {
         "pagePath": "pages/profile/index",

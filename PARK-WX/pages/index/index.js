@@ -19,6 +19,7 @@ Page({
 
   onLoad() {
     this.createBlueDot();
+    this.refreshLocationMarker(this.data.latitude, this.data.longitude);
     this.initHomeLocation();
   },
 

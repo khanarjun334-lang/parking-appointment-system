@@ -3,6 +3,31 @@ const { get, post } = require('../../utils/request.js');
 const app = getApp();
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 120000;
+const QR_PREFIX = 'parking:reservation:';
+const LOT_CACHE_KEY = 'lotCache';
+
+function getLotCache() {
+  const c = wx.getStorageSync(LOT_CACHE_KEY);
+  if (!c || typeof c !== 'object') return {};
+  return c;
+}
+
+function setLotCache(cache) {
+  wx.setStorageSync(LOT_CACHE_KEY, cache || {});
+}
+
+function normalizeLotInfo(lot) {
+  if (!lot) return null;
+  const id = lot.id != null ? Number(lot.id) : null;
+  if (id == null || Number.isNaN(id)) return null;
+  return {
+    id,
+    name: lot.name || '',
+    address: lot.address || '',
+    latitude: lot.latitude != null ? Number(lot.latitude) : null,
+    longitude: lot.longitude != null ? Number(lot.longitude) : null
+  };
+}
 
 function getStartPointFromHomeLocation() {
   const saved = wx.getStorageSync('homeLocation');
@@ -51,7 +76,11 @@ Page({
   data: {
     reservations: [],
     loading: false,
-    polling: false
+    polling: false,
+    qrVisible: false,
+    qrImageSrc: '',
+    qrOrderNo: '',
+    qrContent: ''
   },
 
   onShow() {
@@ -102,14 +131,27 @@ Page({
         } else if (item.status === 'cancelled') {
           displayStatus = '已取消';
         } else if (item.status === 'timeout') {
-          displayStatus = '已超时';
+          displayStatus = '超时未支付';
         }
 
         const startDt = parseLocalDateTime(item.startTime);
+        const endDt = parseLocalDateTime(item.endTime);
         const now = new Date();
         now.setSeconds(0, 0);
         const isFuture = startDt && startDt >= now;
-        const canPay = item.status === 'PENDING';
+        const isExpired = (endDt && endDt < now) || (startDt && startDt < now && item.status === 'PENDING');
+
+        if (item.status === 'PAID' && isFuture) {
+          displayStatus = '已支付待使用';
+        }
+        if (item.status === 'PAID' && !isFuture && endDt && endDt >= now) {
+          displayStatus = '已支付可入场';
+        }
+        if (item.status === 'PENDING' && isExpired) {
+          displayStatus = '超时未支付';
+        }
+
+        const canPay = item.status === 'PENDING' && !isExpired;
         const canCancel = isFuture && (item.status === 'PENDING' || item.status === 'PAID');
 
         return Object.assign({}, item, {
@@ -117,17 +159,72 @@ Page({
           canPay,
           canCancel
         });
+      }).filter((item) => {
+        const startDt = parseLocalDateTime(item.startTime);
+        const endDt = parseLocalDateTime(item.endTime);
+        const now = new Date();
+        now.setSeconds(0, 0);
+        const isFuture = startDt && startDt >= now;
+        const isExpired = (endDt && endDt < now) || (startDt && startDt < now && item.status === 'PENDING');
+        const notExpired = endDt && endDt >= now;
+        if (item.status === 'PENDING') return !isExpired;
+        if (item.status === 'PAID') return !!notExpired;
+        if (item.status === 'active') return !!notExpired;
+        return false;
       });
+      const withLot = this.applyLotInfo(list);
       this.setData({
-        reservations: list,
+        reservations: withLot,
         loading: false
       });
+      this.enrichLotInfo(withLot);
       wx.stopPullDownRefresh();
     }).catch(() => {
       this.setData({
         loading: false
       });
       wx.stopPullDownRefresh();
+    });
+  },
+
+  applyLotInfo(list) {
+    const cache = getLotCache();
+    return (list || []).map((x) => {
+      const lotId = x && x.lotId != null ? Number(x.lotId) : null;
+      const lot = lotId != null ? cache[lotId] : null;
+      if (!lot) return x;
+      return Object.assign({}, x, {
+        lotName: lot.name || '',
+        lotAddress: lot.address || '',
+        lotLatitude: lot.latitude,
+        lotLongitude: lot.longitude
+      });
+    });
+  },
+
+  enrichLotInfo(list) {
+    const cache = getLotCache();
+    const ids = Array.from(new Set((list || []).map((x) => (x && x.lotId != null ? Number(x.lotId) : null)).filter((x) => x != null && !Number.isNaN(x))));
+    const missing = ids.filter((id) => !cache[id]);
+    if (missing.length === 0) return;
+
+    Promise.all(
+      missing.map((id) =>
+        get(`${API.PARKING_DETAIL}/${id}`).then((res) => normalizeLotInfo(res.data)).catch(() => null)
+      )
+    ).then((lots) => {
+      let changed = false;
+      (lots || []).forEach((lot) => {
+        if (!lot) return;
+        cache[lot.id] = lot;
+        changed = true;
+      });
+      if (changed) {
+        setLotCache(cache);
+        this.setData({
+          reservations: this.applyLotInfo(this.data.reservations)
+        });
+      }
     });
   },
 
@@ -266,18 +363,22 @@ Page({
 
   handlePay(e) {
     const orderNo = e.currentTarget.dataset.orderno;
-    const payAmount = e.currentTarget.dataset.payamount;
+    const amount = Number(e.currentTarget.dataset.payamount);
     if (!orderNo) return;
+    if (Number.isNaN(amount) || amount <= 0) {
+      wx.showToast({ title: '缺少支付金额', icon: 'none' });
+      return;
+    }
     wx.showModal({
       title: '确认支付',
-      content: `支付订单 ${orderNo}，金额 ￥${payAmount}`,
+      content: `支付订单 ${orderNo}，金额 ￥${amount}`,
       success: (r) => {
         if (!r.confirm) return;
         wx.showLoading({ title: '支付中...' });
         post(API.ALIPAY_SANDBOX_CREATE, {
           orderNo,
           channel: 'alipay',
-          amount: payAmount,
+          amount,
           subject: `停车预约订单 ${orderNo}`
         }).then((res) => {
           wx.hideLoading();
@@ -324,6 +425,72 @@ Page({
       }
     });
   },
+
+  handleShowQr(e) {
+    const orderNo = e.currentTarget.dataset.orderno;
+    if (!orderNo) return;
+    wx.showLoading({ title: '生成二维码...' });
+    get(`${API.RESERVATION_DETAIL}/${orderNo}/qrcode`).then((res) => {
+      wx.hideLoading();
+      const raw = (res && res.data != null) ? String(res.data) : '';
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        wx.showToast({ title: '二维码生成失败', icon: 'none' });
+        return;
+      }
+
+      const commaIndex = trimmed.indexOf(',');
+      const base64 = trimmed.startsWith('data:image') && commaIndex >= 0 ? trimmed.slice(commaIndex + 1) : trimmed;
+      const filePath = `${wx.env.USER_DATA_PATH}/reservation_qr_${orderNo}.png`;
+      const fs = wx.getFileSystemManager();
+      fs.writeFile({
+        filePath,
+        data: base64,
+        encoding: 'base64',
+        success: () => {
+          this.setData({
+            qrVisible: true,
+            qrImageSrc: filePath,
+            qrOrderNo: orderNo,
+            qrContent: QR_PREFIX + orderNo
+          });
+        },
+        fail: () => {
+          const fallbackSrc = trimmed.startsWith('data:image') ? trimmed : ('data:image/png;base64,' + base64);
+          this.setData({
+            qrVisible: true,
+            qrImageSrc: fallbackSrc,
+            qrOrderNo: orderNo,
+            qrContent: QR_PREFIX + orderNo
+          });
+        }
+      });
+    }).catch(() => {
+      wx.hideLoading();
+    });
+  },
+
+  copyQrContent() {
+    const c = this.data.qrContent || '';
+    if (!c) return;
+    wx.setClipboardData({
+      data: c,
+      success: () => {
+        wx.showToast({ title: '已复制核销码', icon: 'success' });
+      }
+    });
+  },
+
+  hideQr() {
+    this.setData({
+      qrVisible: false,
+      qrImageSrc: '',
+      qrOrderNo: '',
+      qrContent: ''
+    });
+  },
+
+  noop() {},
 
   onPullDownRefresh() {
     this.loadData();
