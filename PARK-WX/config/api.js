@@ -20,6 +20,13 @@ const API = {
   ALIPAY_SANDBOX_CREATE: '/payments/alipay/sandbox/create',
   ALIPAY_SANDBOX_SYNC: '/payments/alipay/sandbox/sync',
   
+  // 优惠券相关接口
+  COUPON_CLAIMABLE: '/coupons/claimable',
+  COUPON_CLAIM: '/user-coupons/claim',
+  COUPON_MY: '/user-coupons/my',
+  COUPON_MY_DETAIL: '/user-coupons/my/detail',
+  COUPON_APPLICABLE: '/user-coupons/applicable',
+  
   UPLOAD: '/files/upload'
 };
 

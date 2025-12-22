@@ -165,7 +165,12 @@ CREATE TABLE IF NOT EXISTS coupons (
   end_time DATETIME NOT NULL COMMENT '有效期结束',
   total_count INT NOT NULL DEFAULT -1 COMMENT '发放总量(-1无限)',
   status TINYINT NOT NULL DEFAULT 1,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  scope ENUM('platform','operator') NOT NULL DEFAULT 'platform' COMMENT '作用域：平台级/运营商级',
+  operator_id BIGINT UNSIGNED NULL COMMENT '运营商ID（仅operator级别有效）',
+  claimed_count INT NOT NULL DEFAULT 0 COMMENT '已领取数量',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_coupon_scope (scope),
+  KEY idx_coupon_operator (operator_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券模板';
 
 CREATE TABLE IF NOT EXISTS user_coupons (
@@ -420,10 +425,10 @@ INSERT INTO pricing_rules (lot_id, name, priority, rule_type, base_price, base_m
 (3, '旺季计费（5月-10月）', 50, 'hourly', 10.00, 60, 8.00, 60, 80.00, 1);
 
 -- 优惠券（北海本地活动）
-INSERT INTO coupons (name, type, value, min_spend, start_time, end_time, total_count, status) VALUES
-('北海新用户5元无门槛', 'amount', 5.00, 0.00, '2025-01-01 00:00:00', '2025-12-31 23:59:59', 20000, 1),
-('银滩满30减8元券',     'amount', 8.00, 30.00, '2025-06-01 00:00:00', '2025-10-31 23:59:59', 10000, 1),
-('万达9折券（每周五）',   'percent', 9.00, 20.00, '2025-12-01 00:00:00', '2026-03-31 23:59:59', -1, 1);
+INSERT INTO coupons (name, type, value, min_spend, start_time, end_time, total_count, status, scope, operator_id, claimed_count) VALUES
+('北海新用户5元无门槛', 'amount', 5.00, 0.00, '2025-01-01 00:00:00', '2025-12-31 23:59:59', 20000, 1, 'platform', NULL, 3),
+('银滩满30减8元券',     'amount', 8.00, 30.00, '2025-06-01 00:00:00', '2025-10-31 23:59:59', 10000, 1, 'operator', 3, 1),
+('万达9折券（每周五）',   'percent', 9.00, 20.00, '2025-12-01 00:00:00', '2026-03-31 23:59:59', -1, 1, 'operator', 1, 1);
 
 INSERT INTO user_coupons (user_id, coupon_id, status) VALUES
 (1,1,'unused'),

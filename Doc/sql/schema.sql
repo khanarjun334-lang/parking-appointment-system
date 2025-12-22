@@ -177,7 +177,12 @@ CREATE TABLE IF NOT EXISTS coupons (
   end_time DATETIME NOT NULL COMMENT '有效期结束',
   total_count INT NOT NULL DEFAULT -1 COMMENT '发放总量(-1无限)',
   status TINYINT NOT NULL DEFAULT 1,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  scope ENUM('platform','operator') NOT NULL DEFAULT 'platform' COMMENT '作用域：平台级/运营商级',
+  operator_id BIGINT UNSIGNED NULL COMMENT '运营商ID（仅operator级别有效）',
+  claimed_count INT NOT NULL DEFAULT 0 COMMENT '已领取数量',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_coupon_scope (scope),
+  KEY idx_coupon_operator (operator_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='优惠券模板';
 
 CREATE TABLE IF NOT EXISTS user_coupons (
@@ -212,12 +217,16 @@ CREATE TABLE IF NOT EXISTS reservations (
   pay_channel ENUM('wechat','alipay','balance') COMMENT '支付渠道',
   pay_time DATETIME COMMENT '支付时间',
   cancel_reason VARCHAR(255) COMMENT '取消原因',
+  settled TINYINT NOT NULL DEFAULT 0 COMMENT '是否已分账：0-未分账，1-已分账',
+  settlement_id BIGINT UNSIGNED COMMENT '关联分账记录ID',
   version INT NOT NULL DEFAULT 0 COMMENT '乐观锁',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY idx_resv_user (user_id),
   KEY idx_resv_lot_time (lot_id, start_time),
-  KEY idx_resv_space (space_id) -- 补充索引
+  KEY idx_resv_space (space_id),
+  KEY idx_settled (settled),
+  KEY idx_settlement_id (settlement_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='预约订单表';
 
 -- 用于解决高并发下的车位时段冲突
@@ -262,6 +271,84 @@ CREATE TABLE IF NOT EXISTS payments (
   callback_json JSON COMMENT '支付回调原始数据',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付流水表';
+
+-- ==========================================
+-- 4.5 平台账户与分账模块 (Platform Account & Settlement)
+-- Requirements: 4.1, 4.2, 4.3
+-- ==========================================
+
+-- 平台账户表：用于存储平台统一收款的资金
+CREATE TABLE IF NOT EXISTS platform_account (
+    id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    balance DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '平台账户余额',
+    frozen_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '冻结金额（待分账）',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台账户表';
+
+-- 运营商账户表：每个运营商一个账户，用于接收分账资金
+CREATE TABLE IF NOT EXISTS operator_account (
+    id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    operator_id BIGINT UNSIGNED NOT NULL UNIQUE COMMENT '运营商ID',
+    balance DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '账户余额',
+    frozen_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '冻结金额',
+    settlement_ratio DECIMAL(4,2) NOT NULL DEFAULT 0.90 COMMENT '分账比例（运营商所得）',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_operator (operator_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='运营商账户表';
+
+-- 账户交易流水表：记录所有账户的资金变动
+CREATE TABLE IF NOT EXISTS account_transactions (
+    id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    account_type ENUM('platform', 'operator') NOT NULL COMMENT '账户类型',
+    account_id BIGINT UNSIGNED NOT NULL COMMENT '账户ID',
+    trans_type ENUM('user_payment', 'settlement_out', 'settlement_in', 'refund') NOT NULL COMMENT '交易类型',
+    amount DECIMAL(10,2) NOT NULL COMMENT '交易金额',
+    balance_after DECIMAL(12,2) NOT NULL COMMENT '交易后余额',
+    order_no VARCHAR(64) COMMENT '关联订单号',
+    settlement_id BIGINT UNSIGNED COMMENT '关联分账记录ID',
+    remark VARCHAR(255) COMMENT '备注',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_account (account_type, account_id),
+    KEY idx_order (order_no),
+    KEY idx_settlement (settlement_id),
+    KEY idx_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='账户交易流水表';
+
+-- 分账记录表：记录每日分账的汇总信息
+-- Requirements: 5.4, 5.5
+CREATE TABLE IF NOT EXISTS settlements (
+    id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    settlement_no VARCHAR(64) NOT NULL UNIQUE COMMENT '分账单号',
+    operator_id BIGINT UNSIGNED NOT NULL COMMENT '运营商ID',
+    settle_date DATE NOT NULL COMMENT '结算日期',
+    order_count INT NOT NULL DEFAULT 0 COMMENT '订单数量',
+    total_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '订单总金额',
+    platform_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '平台服务费',
+    operator_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '运营商所得',
+    status ENUM('pending', 'completed', 'failed') NOT NULL DEFAULT 'pending' COMMENT '状态',
+    fail_reason VARCHAR(255) COMMENT '失败原因',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at DATETIME COMMENT '完成时间',
+    KEY idx_operator_date (operator_id, settle_date),
+    KEY idx_status (status),
+    KEY idx_settle_date (settle_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分账记录表';
+
+-- 分账明细表：记录每笔分账对应的订单明细
+-- Requirements: 5.4, 5.5
+CREATE TABLE IF NOT EXISTS settlement_items (
+    id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    settlement_id BIGINT UNSIGNED NOT NULL COMMENT '分账记录ID',
+    order_no VARCHAR(64) NOT NULL COMMENT '订单号',
+    lot_id BIGINT UNSIGNED NOT NULL COMMENT '停车场ID',
+    pay_amount DECIMAL(10,2) NOT NULL COMMENT '支付金额',
+    platform_fee DECIMAL(10,2) NOT NULL COMMENT '平台服务费',
+    operator_amount DECIMAL(10,2) NOT NULL COMMENT '运营商所得',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_settlement (settlement_id),
+    KEY idx_order (order_no),
+    KEY idx_lot (lot_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分账明细表';
 
 -- ==========================================
 -- 5. 辅助功能模块 (Support & Extension)
@@ -432,10 +519,10 @@ INSERT INTO pricing_rules (lot_id, name, priority, rule_type, base_price, base_m
 (3, '旺季计费（5月-10月）', 50, 'hourly', 10.00, 60, 8.00, 60, 80.00, 1);
 
 -- 优惠券（北海本地活动）
-INSERT INTO coupons (name, type, value, min_spend, start_time, end_time, total_count, status) VALUES
-('北海新用户5元无门槛', 'amount', 5.00, 0.00, '2025-01-01 00:00:00', '2025-12-31 23:59:59', 20000, 1),
-('银滩满30减8元券',     'amount', 8.00, 30.00, '2025-06-01 00:00:00', '2025-10-31 23:59:59', 10000, 1),
-('万达9折券（每周五）',   'percent', 9.00, 20.00, '2025-12-01 00:00:00', '2026-03-31 23:59:59', -1, 1);
+INSERT INTO coupons (name, type, value, min_spend, start_time, end_time, total_count, status, scope, operator_id, claimed_count) VALUES
+('北海新用户5元无门槛', 'amount', 5.00, 0.00, '2025-01-01 00:00:00', '2025-12-31 23:59:59', 20000, 1, 'platform', NULL, 3),
+('银滩满30减8元券',     'amount', 8.00, 30.00, '2025-06-01 00:00:00', '2025-10-31 23:59:59', 10000, 1, 'operator', 3, 1),
+('万达9折券（每周五）',   'percent', 9.00, 20.00, '2025-12-01 00:00:00', '2026-03-31 23:59:59', -1, 1, 'operator', 1, 1);
 
 INSERT INTO user_coupons (user_id, coupon_id, status) VALUES
 (1,1,'unused'),
@@ -472,6 +559,21 @@ INSERT INTO payments (order_no, trans_id, channel, amount, status, paid_at) VALU
 ('RES202512090001','20251209456789012345','wechat',20.00,'SUCCESS','2025-12-09 14:46:00'),
 ('RES202512100002',NULL,'balance',64.00,'SUCCESS','2025-12-10 08:21:00'),
 ('RES202512080003','2025120812345678','alipay',55.00,'SUCCESS','2025-12-08 10:16:00');
+
+-- ==========================================
+-- 4.5 平台账户与运营商账户初始化
+-- Requirements: 4.1, 4.2, 4.3
+-- ==========================================
+
+-- 初始化平台账户（只有一条记录）
+INSERT INTO platform_account (id, balance, frozen_amount) VALUES (1, 0.00, 0.00);
+
+-- 为现有运营商初始化账户（默认分账比例90%给运营商）
+INSERT INTO operator_account (operator_id, balance, frozen_amount, settlement_ratio) VALUES
+(1, 0.00, 0.00, 0.90),
+(2, 0.00, 0.00, 0.90),
+(3, 0.00, 0.00, 0.90),
+(4, 0.00, 0.00, 0.90);
 
 -- ==========================================
 -- 5. 辅助表

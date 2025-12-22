@@ -59,6 +59,6 @@ Page({
   },
 
   navigateToCoupons() {
-      wx.showToast({ title: '功能开发中，敬请期待', icon: 'none' });
+      wx.navigateTo({ url: '/pages/coupon/list' });
   }
 });

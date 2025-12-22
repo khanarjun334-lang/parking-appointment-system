@@ -1,6 +1,6 @@
 const { API_BASE_URL } = require('../config/api.js');
 
-const request = (url, method = 'GET', data = {}, header = {}) => {
+const request = (url, method = 'GET', data = {}, header = {}, params = {}) => {
   return new Promise((resolve, reject) => {
     const token = wx.getStorageSync('token');
     if (token) {
@@ -12,8 +12,20 @@ const request = (url, method = 'GET', data = {}, header = {}) => {
       header['Content-Type'] = 'application/json';
     }
 
+    // 构建带查询参数的URL
+    let finalUrl = API_BASE_URL + url;
+    if (params && Object.keys(params).length > 0) {
+      const queryString = Object.keys(params)
+        .filter(key => params[key] !== undefined && params[key] !== null)
+        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
+        .join('&');
+      if (queryString) {
+        finalUrl += (url.includes('?') ? '&' : '?') + queryString;
+      }
+    }
+
     wx.request({
-      url: API_BASE_URL + url,
+      url: finalUrl,
       method: method,
       data: data,
       header: header,
@@ -54,8 +66,8 @@ const get = (url, data = {}, header = {}) => {
   return request(url, 'GET', data, header);
 };
 
-const post = (url, data = {}, header = {}) => {
-  return request(url, 'POST', data, header);
+const post = (url, data = {}, params = {}, header = {}) => {
+  return request(url, 'POST', data, header, params);
 };
 
 const put = (url, data = {}, header = {}) => {

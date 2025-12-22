@@ -37,7 +37,11 @@ Page({
     startDate: '',
     startTime: '',
     endDate: '',
-    endTime: ''
+    endTime: '',
+    // 优惠券相关
+    applicableCoupons: [],
+    selectedCoupon: null,
+    showCouponModal: false
   },
 
   onLoad(options) {
@@ -55,6 +59,7 @@ Page({
     });
     
     this.loadVehicles();
+    this.loadApplicableCoupons();
   },
 
   loadVehicles() {
@@ -76,6 +81,38 @@ Page({
            });
         }
       }
+    });
+  },
+
+  loadApplicableCoupons() {
+    const lotId = this.data.lotId;
+    const orderAmount = 10; // 预估金额，实际应根据时长计算
+    get(API.COUPON_APPLICABLE, { lotId, orderAmount }).then(res => {
+      if (res.code === 200) {
+        this.setData({ applicableCoupons: res.data || [] });
+      }
+    }).catch(() => {
+      // 忽略错误
+    });
+  },
+
+  showCouponPicker() {
+    if (this.data.applicableCoupons.length === 0) {
+      wx.showToast({ title: '暂无可用优惠券', icon: 'none' });
+      return;
+    }
+    this.setData({ showCouponModal: true });
+  },
+
+  hideCouponPicker() {
+    this.setData({ showCouponModal: false });
+  },
+
+  selectCoupon(e) {
+    const coupon = e.currentTarget.dataset.coupon;
+    this.setData({ 
+      selectedCoupon: coupon,
+      showCouponModal: false
     });
   },
 
@@ -157,6 +194,11 @@ Page({
       startTime: start.replace(' ', 'T'), // ISO format might be needed
       endTime: end.replace(' ', 'T')
     };
+    
+    // 如果选择了优惠券，添加到请求数据中
+    if (this.data.selectedCoupon) {
+      data.userCouponId = this.data.selectedCoupon.id;
+    }
 
     wx.showLoading({ title: '提交中...' });
     post(API.RESERVATION_CREATE, data).then(res => {

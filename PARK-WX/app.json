@@ -9,7 +9,8 @@
     "pages/reservation/create",
     "pages/route/index",
     "pages/auth/login",
-    "pages/auth/register"
+    "pages/auth/register",
+    "pages/coupon/list"
   ],
   "window": {
     "backgroundTextStyle": "light",
