@@ -2,6 +2,7 @@ package com.niit.hcw.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.niit.hcw.common.FullEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -18,14 +19,22 @@ public class Reservation extends FullEntity {
     private Long lotId;
     private Long spaceId;
     private String vehiclePlate;
+    
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startTime;
+    
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;
+    
     private String status; // PENDING, PAID, active, completed, cancelled, timeout
     private BigDecimal totalAmount;
     private BigDecimal discountAmount;
     private BigDecimal payAmount;
     private String payChannel;
+    
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime payTime;
+    
     private String cancelReason;
     
     /**

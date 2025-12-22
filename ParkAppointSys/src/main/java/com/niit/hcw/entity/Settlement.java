@@ -1,6 +1,7 @@
 package com.niit.hcw.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.niit.hcw.common.BaseEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -31,6 +32,7 @@ public class Settlement extends BaseEntity {
     /**
      * 结算日期
      */
+    @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate settleDate;
     
     /**
@@ -66,5 +68,6 @@ public class Settlement extends BaseEntity {
     /**
      * 完成时间
      */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime completedAt;
 }

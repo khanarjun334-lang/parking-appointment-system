@@ -1,6 +1,7 @@
 package com.niit.hcw.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.niit.hcw.dto.UserCouponVO;
 import com.niit.hcw.entity.*;
 import com.niit.hcw.mapper.*;
 import com.niit.hcw.service.*;
@@ -126,6 +127,63 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
     @Override
     public List<UserCoupon> my(Long userId) {
         return this.list(new LambdaQueryWrapper<UserCoupon>().eq(UserCoupon::getUserId, userId));
+    }
+    
+    /**
+     * 获取用户优惠券详细列表（包含优惠券模板信息）
+     */
+    @Override
+    public List<UserCouponVO> myDetail(Long userId) {
+        // 查询用户所有优惠券
+        List<UserCoupon> userCoupons = this.list(
+            new LambdaQueryWrapper<UserCoupon>()
+                .eq(UserCoupon::getUserId, userId)
+                .orderByDesc(UserCoupon::getCreatedAt)
+        );
+        
+        if (userCoupons.isEmpty()) {
+            return new java.util.ArrayList<>();
+        }
+        
+        // 获取优惠券详情
+        List<Long> couponIds = userCoupons.stream()
+            .map(UserCoupon::getCouponId)
+            .collect(java.util.stream.Collectors.toList());
+        List<Coupon> coupons = couponMapper.selectBatchIds(couponIds);
+        
+        // 构建优惠券ID到优惠券的映射
+        java.util.Map<Long, Coupon> couponMap = coupons.stream()
+            .collect(java.util.stream.Collectors.toMap(Coupon::getId, c -> c));
+        
+        // 构建VO列表
+        List<UserCouponVO> result = new java.util.ArrayList<>();
+        for (UserCoupon uc : userCoupons) {
+            Coupon coupon = couponMap.get(uc.getCouponId());
+            if (coupon == null) {
+                continue;
+            }
+            
+            UserCouponVO vo = new UserCouponVO();
+            vo.setId(uc.getId());
+            vo.setCouponId(coupon.getId());
+            vo.setName(coupon.getName());
+            vo.setType(coupon.getType());
+            vo.setValue(coupon.getValue());
+            vo.setMinSpend(coupon.getMinSpend());
+            vo.setStartTime(coupon.getStartTime());
+            vo.setEndTime(coupon.getEndTime());
+            vo.setStatus(uc.getStatus());
+            vo.setScope(coupon.getScope());
+            vo.setOperatorId(coupon.getOperatorId());
+            // 暂不查询运营商名称，可以后续优化
+            vo.setOperatorName(null);
+            vo.setApplicable(null);
+            vo.setNotApplicableReason(null);
+            
+            result.add(vo);
+        }
+        
+        return result;
     }
     
     /**

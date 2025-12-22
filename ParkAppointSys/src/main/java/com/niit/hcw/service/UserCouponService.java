@@ -21,6 +21,11 @@ public interface UserCouponService extends IService<UserCoupon> {
     List<UserCoupon> my(Long userId);
     
     /**
+     * 获取用户优惠券详细列表（包含优惠券模板信息）
+     */
+    List<UserCouponVO> myDetail(Long userId);
+    
+    /**
      * 使用优惠券
      * 
      * Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7

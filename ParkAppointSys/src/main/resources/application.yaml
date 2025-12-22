@@ -3,6 +3,8 @@ server:
   servlet:
     context-path: /api
 
+# igqnry4832@sandbox.com 【沙箱支付账号、密码是111111】
+
 spring:
   application:
     name: parking-appointment-system

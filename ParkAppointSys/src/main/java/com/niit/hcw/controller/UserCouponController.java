@@ -69,8 +69,7 @@ public class UserCouponController extends BaseController<UserCouponService, User
     @Operation(summary = "我的优惠券（详细）", description = "查询当前用户的优惠券，包含优惠券模板详情")
     public Result<List<UserCouponVO>> myDetail() {
         Long userId = StpUtil.getLoginIdAsLong();
-        // 使用 getApplicableCoupons 方法，传入 null 的 lotId 和 0 的 orderAmount 来获取所有优惠券
-        List<UserCouponVO> coupons = couponService.getApplicableCoupons(userId, null, BigDecimal.ZERO);
+        List<UserCouponVO> coupons = service.myDetail(userId);
         return Result.success(coupons);
     }
     

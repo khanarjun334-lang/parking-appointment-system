@@ -275,19 +275,32 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
         if (coupon.getMinSpend() != null && totalAmount.compareTo(coupon.getMinSpend()) < 0) {
             throw new BusinessException(ResultCode.FAILED, "不满足使用门槛");
         }
+        
+        // 校验优惠券作用域
+        if ("operator".equals(coupon.getScope()) && coupon.getOperatorId() != null) {
+            ParkingLot lot = parkingLotMapper.selectById(reservation.getLotId());
+            if (lot == null || !coupon.getOperatorId().equals(lot.getOperatorId())) {
+                throw new BusinessException(ResultCode.FAILED, "优惠券不适用于该停车场");
+            }
+        }
+        
         BigDecimal discount;
         if ("amount".equals(coupon.getType())) {
+            // 金额券：直接减去面值
             discount = coupon.getValue();
         } else {
+            // 折扣券：value 表示折扣百分比，如 10 表示优惠10%（即打9折）
+            // 折扣金额 = 订单金额 * (折扣百分比 / 100)
             BigDecimal rate = coupon.getValue();
-            if (rate.compareTo(BigDecimal.ONE) > 0) {
-                rate = rate.divide(BigDecimal.valueOf(100));
-            }
-            discount = totalAmount.multiply(BigDecimal.ONE.subtract(rate));
+            discount = totalAmount.multiply(rate).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
         }
+        
+        // 折扣不能超过订单金额
         if (discount.compareTo(totalAmount) > 0) {
             discount = totalAmount;
         }
+        
+        // 更新优惠券状态
         uc.setStatus("used");
         uc.setUsedAt(LocalDateTime.now());
         uc.setOrderNo(reservation.getOrderNo());

@@ -122,7 +122,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public Result<String> handleHttpMessageNotReadableException(HttpMessageNotReadableException e) {
         String message = "请求体格式错误或缺失";
-        log.warn(message);
+        log.warn(message + ": {}", e.getMessage());
         return Result.failed(ResultCode.VALIDATE_FAILED, message);
     }
 

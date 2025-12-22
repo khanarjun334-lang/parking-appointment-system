@@ -124,8 +124,9 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
                 queryWrapper.eq(Coupon::getScope, "platform");
             }
         } else {
-            // 未指定停车场，返回所有平台级优惠券
-            queryWrapper.eq(Coupon::getScope, "platform");
+            // 未指定停车场，返回所有可领取的优惠券（平台级 + 所有运营商级）
+            // 用户可以在优惠券列表页面看到所有可领取的优惠券
+            // 不做 scope 过滤
         }
         
         return this.list(queryWrapper);
