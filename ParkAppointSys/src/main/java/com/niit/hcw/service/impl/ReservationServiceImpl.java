@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.niit.hcw.dto.ReservationCreateRequest;
+import com.niit.hcw.dto.FeeEstimateVO;
 import com.niit.hcw.entity.ParkingSpace;
 import com.niit.hcw.entity.PricingRule;
 import com.niit.hcw.entity.PricingRuleItem;
@@ -28,6 +29,7 @@ import com.niit.hcw.entity.UserCoupon;
 import com.niit.hcw.entity.Coupon;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -221,13 +223,22 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
         List<PricingRuleItem> items = pricingRuleItemMapper.selectList(new LambdaQueryWrapper<PricingRuleItem>()
                 .eq(PricingRuleItem::getRuleId, rule.getId()));
         if (extra > 0) {
-            LocalDateTime cursor = start.plusMinutes(rule.getBaseMinutes());
             int unit = Math.max(1, rule.getUnitMinutes());
-            while (cursor.isBefore(end)) {
-                double multiplier = resolveMultiplier(cursor, items);
-                BigDecimal unitPrice = rule.getUnitPrice().multiply(BigDecimal.valueOf(multiplier));
-                amount = amount.add(unitPrice);
-                cursor = cursor.plusMinutes(unit);
+            // 计算需要收费的时间段数量（向上取整）
+            int periods = (extra + unit - 1) / unit;
+            
+            // 如果有时段倍率规则，需要逐个时段计算
+            if (items != null && !items.isEmpty()) {
+                LocalDateTime cursor = start.plusMinutes(rule.getBaseMinutes());
+                for (int i = 0; i < periods; i++) {
+                    double multiplier = resolveMultiplier(cursor, items);
+                    BigDecimal unitPrice = rule.getUnitPrice().multiply(BigDecimal.valueOf(multiplier));
+                    amount = amount.add(unitPrice);
+                    cursor = cursor.plusMinutes(unit);
+                }
+            } else {
+                // 没有时段规则，直接计算
+                amount = amount.add(rule.getUnitPrice().multiply(BigDecimal.valueOf(periods)));
             }
         }
         if (rule.getDailyCap() != null && amount.compareTo(rule.getDailyCap()) > 0) {
@@ -289,10 +300,19 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
             // 金额券：直接减去面值
             discount = coupon.getValue();
         } else {
-            // 折扣券：value 表示折扣百分比，如 10 表示优惠10%（即打9折）
-            // 折扣金额 = 订单金额 * (折扣百分比 / 100)
-            BigDecimal rate = coupon.getValue();
-            discount = totalAmount.multiply(rate).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+            // 折扣券：value 表示打几折
+            // 如果 value >= 10，认为是百分比（如90表示9折，优惠10%）
+            // 如果 value < 10，认为是直接的折扣值（如9表示9折，优惠10%）
+            BigDecimal discountPercent;
+            if (coupon.getValue().compareTo(BigDecimal.TEN) >= 0) {
+                // value=90 表示9折，优惠 (100-90)% = 10%
+                discountPercent = BigDecimal.valueOf(100).subtract(coupon.getValue());
+            } else {
+                // value=9 表示9折，优惠 (10-9)*10% = 10%
+                discountPercent = BigDecimal.TEN.subtract(coupon.getValue()).multiply(BigDecimal.TEN);
+            }
+            discount = totalAmount.multiply(discountPercent)
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         }
         
         // 折扣不能超过订单金额
@@ -320,5 +340,245 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
 
     private String buildOrderNo() {
         return "RESV" + System.currentTimeMillis() + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    }
+    
+    @Override
+    public FeeEstimateVO estimateFee(Long lotId, LocalDateTime startTime, LocalDateTime endTime, Long userCouponId, Long userId) {
+        FeeEstimateVO vo = new FeeEstimateVO();
+        
+        // 1. 获取收费规则
+        PricingRule rule = pricingRuleMapper.selectOne(new LambdaQueryWrapper<PricingRule>()
+                .eq(PricingRule::getLotId, lotId)
+                .eq(PricingRule::getIsDefault, 1)
+                .orderByDesc(PricingRule::getPriority)
+                .last("limit 1"));
+        
+        if (rule == null) {
+            vo.setRuleName("默认规则");
+            vo.setRuleDescription("暂无收费规则");
+            vo.setOriginalFee(BigDecimal.ZERO);
+            vo.setFinalFee(BigDecimal.ZERO);
+            return vo;
+        }
+        
+        // 2. 设置规则信息
+        vo.setRuleName(rule.getName());
+        vo.setBaseMinutes(rule.getBaseMinutes());
+        vo.setDailyCap(rule.getDailyCap());
+        vo.setUnitMinutes(rule.getUnitMinutes());
+        vo.setUnitPrice(rule.getUnitPrice());
+        
+        // 3. 计算时长
+        long minutes = Duration.between(startTime, endTime).toMinutes();
+        vo.setDurationMinutes(minutes);
+        vo.setDurationText(formatDuration(minutes));
+        
+        // 4. 获取时段倍率规则
+        List<PricingRuleItem> items = pricingRuleItemMapper.selectList(new LambdaQueryWrapper<PricingRuleItem>()
+                .eq(PricingRuleItem::getRuleId, rule.getId()));
+        
+        // 5. 计算费用明细
+        BigDecimal baseFee = rule.getBasePrice() != null ? rule.getBasePrice() : BigDecimal.ZERO;
+        BigDecimal extraFee = BigDecimal.ZERO;
+        BigDecimal extraFeeOriginal = BigDecimal.ZERO;
+        int baseMinutes = rule.getBaseMinutes() != null ? rule.getBaseMinutes() : 0;
+        int extra = (int) Math.max(0, minutes - baseMinutes);
+        int periods = 0;
+        
+        // 获取当前适用的倍率
+        double currentMultiplier = 1.0;
+        String multiplierDesc = null;
+        if (items != null && !items.isEmpty()) {
+            currentMultiplier = resolveMultiplier(startTime.plusMinutes(baseMinutes), items);
+            multiplierDesc = getMultiplierDesc(startTime.plusMinutes(baseMinutes), items);
+        }
+        
+        if (extra > 0 && rule.getUnitPrice() != null) {
+            int unit = rule.getUnitMinutes() != null ? Math.max(1, rule.getUnitMinutes()) : 60;
+            // 计算需要收费的时间段数量（向上取整）
+            periods = (extra + unit - 1) / unit;
+            
+            // 计算原价（不含倍率）
+            extraFeeOriginal = rule.getUnitPrice().multiply(BigDecimal.valueOf(periods));
+            
+            // 如果有时段倍率规则，需要逐个时段计算
+            if (items != null && !items.isEmpty()) {
+                LocalDateTime cursor = startTime.plusMinutes(baseMinutes);
+                for (int i = 0; i < periods; i++) {
+                    double multiplier = resolveMultiplier(cursor, items);
+                    BigDecimal unitPrice = rule.getUnitPrice().multiply(BigDecimal.valueOf(multiplier));
+                    extraFee = extraFee.add(unitPrice);
+                    cursor = cursor.plusMinutes(unit);
+                }
+            } else {
+                // 没有时段规则，直接计算
+                extraFee = extraFeeOriginal;
+            }
+        }
+        
+        BigDecimal totalFee = baseFee.add(extraFee);
+        boolean capped = false;
+        
+        // 6. 检查每日封顶
+        if (rule.getDailyCap() != null && totalFee.compareTo(rule.getDailyCap()) > 0) {
+            totalFee = rule.getDailyCap();
+            capped = true;
+        }
+        
+        vo.setBaseFee(baseFee);
+        vo.setExtraFee(extraFee);
+        vo.setExtraFeeOriginal(extraFeeOriginal);
+        vo.setOriginalFee(totalFee);
+        vo.setCappedByDaily(capped);
+        vo.setUnitCount(periods);
+        vo.setPriceMultiplier(BigDecimal.valueOf(currentMultiplier));
+        vo.setMultiplierDesc(multiplierDesc);
+        
+        // 构建规则描述（包含倍率信息）
+        vo.setRuleDescription(buildRuleDescriptionWithMultiplier(rule, currentMultiplier, multiplierDesc));
+        
+        // 7. 计算优惠券折扣
+        BigDecimal couponDiscount = BigDecimal.ZERO;
+        if (userCouponId != null && userId != null) {
+            UserCoupon uc = userCouponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
+                    .eq(UserCoupon::getId, userCouponId)
+                    .eq(UserCoupon::getUserId, userId)
+                    .eq(UserCoupon::getStatus, "unused"));
+            
+            if (uc != null) {
+                Coupon coupon = couponMapper.selectById(uc.getCouponId());
+                if (coupon != null) {
+                    // 检查是否满足使用条件
+                    LocalDateTime now = LocalDateTime.now();
+                    boolean valid = true;
+                    
+                    if (coupon.getStartTime() != null && now.isBefore(coupon.getStartTime())) {
+                        valid = false;
+                    }
+                    if (coupon.getEndTime() != null && now.isAfter(coupon.getEndTime())) {
+                        valid = false;
+                    }
+                    if (coupon.getMinSpend() != null && totalFee.compareTo(coupon.getMinSpend()) < 0) {
+                        valid = false;
+                    }
+                    
+                    // 检查作用域
+                    if ("operator".equals(coupon.getScope()) && coupon.getOperatorId() != null) {
+                        ParkingLot lot = parkingLotMapper.selectById(lotId);
+                        if (lot == null || !coupon.getOperatorId().equals(lot.getOperatorId())) {
+                            valid = false;
+                        }
+                    }
+                    
+                    if (valid) {
+                        vo.setCouponName(coupon.getName());
+                        if ("amount".equals(coupon.getType())) {
+                            couponDiscount = coupon.getValue();
+                        } else {
+                            // 折扣券：value 表示打几折
+                            // 如果 value >= 10，认为是百分比（如90表示9折，优惠10%）
+                            // 如果 value < 10，认为是直接的折扣值（如9表示9折，优惠10%）
+                            BigDecimal discountPercent;
+                            if (coupon.getValue().compareTo(BigDecimal.TEN) >= 0) {
+                                // value=90 表示9折，优惠 (100-90)% = 10%
+                                discountPercent = BigDecimal.valueOf(100).subtract(coupon.getValue());
+                            } else {
+                                // value=9 表示9折，优惠 (10-9)*10% = 10%
+                                discountPercent = BigDecimal.TEN.subtract(coupon.getValue()).multiply(BigDecimal.TEN);
+                            }
+                            couponDiscount = totalFee.multiply(discountPercent)
+                                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                        }
+                        // 折扣不能超过订单金额
+                        if (couponDiscount.compareTo(totalFee) > 0) {
+                            couponDiscount = totalFee;
+                        }
+                    }
+                }
+            }
+        }
+        
+        vo.setCouponDiscount(couponDiscount);
+        vo.setFinalFee(totalFee.subtract(couponDiscount).max(BigDecimal.ZERO));
+        
+        return vo;
+    }
+    
+    /**
+     * 获取倍率描述
+     */
+    private String getMultiplierDesc(LocalDateTime dt, List<PricingRuleItem> items) {
+        if (dt == null || items == null || items.isEmpty()) {
+            return null;
+        }
+        boolean weekend = dt.getDayOfWeek().getValue() >= 6;
+        for (PricingRuleItem it : items) {
+            String dayType = it.getDayType();
+            if (!"all".equals(dayType)) {
+                if ("workday".equals(dayType) && weekend) continue;
+                if ("weekend".equals(dayType) && !weekend) continue;
+                if ("holiday".equals(dayType)) continue;
+            }
+            if (it.getStartHour() != null && it.getEndHour() != null) {
+                if (dt.toLocalTime().compareTo(it.getStartHour()) >= 0 && dt.toLocalTime().compareTo(it.getEndHour()) <= 0) {
+                    BigDecimal m = it.getPriceMultiplier();
+                    if (m != null && m.compareTo(BigDecimal.ONE) != 0) {
+                        if ("workday".equals(dayType)) {
+                            return "工作日" + (m.compareTo(BigDecimal.ONE) < 0 ? "优惠" : "加价");
+                        } else if ("weekend".equals(dayType)) {
+                            return "周末" + (m.compareTo(BigDecimal.ONE) < 0 ? "优惠" : "加价");
+                        } else if ("holiday".equals(dayType)) {
+                            return "节假日" + (m.compareTo(BigDecimal.ONE) < 0 ? "优惠" : "加价");
+                        }
+                        return m.compareTo(BigDecimal.ONE) < 0 ? "时段优惠" : "时段加价";
+                    }
+                }
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * 构建收费规则描述（包含倍率信息）
+     */
+    private String buildRuleDescriptionWithMultiplier(PricingRule rule, double multiplier, String multiplierDesc) {
+        StringBuilder sb = new StringBuilder();
+        
+        if (rule.getBasePrice() != null && rule.getBaseMinutes() != null && rule.getBaseMinutes() > 0) {
+            sb.append("首").append(rule.getBaseMinutes()).append("分钟").append(rule.getBasePrice()).append("元");
+        }
+        
+        if (rule.getUnitPrice() != null && rule.getUnitMinutes() != null) {
+            if (sb.length() > 0) sb.append("，");
+            sb.append("之后每").append(rule.getUnitMinutes()).append("分钟").append(rule.getUnitPrice()).append("元");
+        }
+        
+        if (rule.getDailyCap() != null) {
+            if (sb.length() > 0) sb.append("，");
+            sb.append("每日封顶").append(rule.getDailyCap()).append("元");
+        }
+        
+        // 添加倍率信息
+        if (multiplier != 1.0 && multiplierDesc != null) {
+            if (sb.length() > 0) sb.append("；");
+            sb.append("当前").append(multiplierDesc).append("(×").append(multiplier).append(")");
+        }
+        
+        return sb.length() > 0 ? sb.toString() : "按时计费";
+    }
+    
+    /**
+     * 格式化时长显示
+     */
+    private String formatDuration(long minutes) {
+        if (minutes < 60) {
+            return minutes + "分钟";
+        }
+        long hours = minutes / 60;
+        long mins = minutes % 60;
+        if (mins == 0) {
+            return hours + "小时";
+        }
+        return hours + "小时" + mins + "分钟";
     }
 }

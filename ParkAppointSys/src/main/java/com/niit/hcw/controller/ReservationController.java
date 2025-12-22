@@ -3,6 +3,7 @@ package com.niit.hcw.controller;
 import com.niit.hcw.common.BaseController;
 import com.niit.hcw.common.Result;
 import com.niit.hcw.dto.ReservationCreateRequest;
+import com.niit.hcw.dto.FeeEstimateVO;
 import com.niit.hcw.entity.Reservation;
 import com.niit.hcw.service.ReservationService;
 import cn.dev33.satoken.stp.StpUtil;
@@ -12,6 +13,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,8 +34,10 @@ import com.niit.hcw.entity.OperatorParkingLot;
 import com.niit.hcw.service.OperatorParkingLotService;
 import com.niit.hcw.common.ResultCode;
 import com.niit.hcw.exception.BusinessException;
+import com.niit.hcw.task.ReservationTimeoutTask;
 import cn.hutool.extra.qrcode.QrConfig;
 import cn.hutool.extra.qrcode.QrCodeUtil;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.Set;
@@ -50,6 +54,19 @@ public class ReservationController extends BaseController<ReservationService, Re
     private UserService userService;
     @Autowired
     private OperatorParkingLotService operatorParkingLotService;
+    @Autowired
+    private ReservationTimeoutTask reservationTimeoutTask;
+    
+    @PostMapping("/cleanup-expired")
+    @Operation(summary = "清理超时订单", description = "手动触发清理超时未支付的订单并释放车位（管理员/运营商）")
+    public Result<String> cleanupExpiredReservations() {
+        if (!StpUtil.hasRole("admin") && !StpUtil.hasRole("operator")) {
+            throw new BusinessException(ResultCode.FORBIDDEN);
+        }
+        reservationTimeoutTask.cancelUnpaidTimeout();
+        return Result.success("超时订单清理完成");
+    }
+    
     @Override
     @GetMapping("/page")
     @Operation(summary = "分页查询", description = "支持按订单号、车牌号、状态搜索")
@@ -112,6 +129,21 @@ public class ReservationController extends BaseController<ReservationService, Re
         Long userId = StpUtil.getLoginIdAsLong();
         Reservation reservation = service.placeOrder(userId, req);
         return Result.success(reservation);
+    }
+    
+    @GetMapping("/estimate-fee")
+    @Operation(summary = "预估费用", description = "根据停车场、时段和优惠券预估停车费用")
+    public Result<FeeEstimateVO> estimateFee(
+            @RequestParam @Parameter(description = "停车场ID") Long lotId,
+            @RequestParam @Parameter(description = "开始时间") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
+            @RequestParam @Parameter(description = "结束时间") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
+            @RequestParam(required = false) @Parameter(description = "用户优惠券ID") Long couponId) {
+        Long userId = null;
+        if (StpUtil.isLogin()) {
+            userId = StpUtil.getLoginIdAsLong();
+        }
+        FeeEstimateVO vo = service.estimateFee(lotId, startTime, endTime, couponId, userId);
+        return Result.success(vo);
     }
 
     @PostMapping("/{orderNo}/cancel")
