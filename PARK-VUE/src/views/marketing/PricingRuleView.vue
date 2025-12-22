@@ -193,8 +193,8 @@ const handleDelete = async (id: number) => {
 
 const handleSubmit = async () => {
   const payload: any = { ...form.value }
-  if (typeof payload.startHour === 'string') payload.startHour = toTimeObj(payload.startHour)
-  if (typeof payload.endHour === 'string') payload.endHour = toTimeObj(payload.endHour)
+  // 保持时间为字符串格式 "HH:mm:ss"，后端 Spring 可以自动解析
+  // 不需要转换为对象格式
   try {
     if (isEdit.value) {
       await updatePricingRuleItem(payload)
