@@ -1,0 +1,59 @@
+<view class="container">
+  <!-- 标签切换 -->
+  <view class="tabs">
+    <view 
+      wx:for="{{tabs}}" 
+      wx:key="index" 
+      class="tab-item {{activeTab === index ? 'active' : ''}}"
+      data-index="{{index}}"
+      bindtap="switchTab"
+    >
+      {{item}}
+    </view>
+  </view>
+
+  <!-- 可领取优惠券列表 -->
+  <view wx:if="{{activeTab === 0}}" class="coupon-list">
+    <view wx:if="{{claimableCoupons.length === 0 && !loading}}" class="empty-tip">
+      暂无可领取的优惠券
+    </view>
+    <view wx:for="{{claimableCoupons}}" wx:key="id" class="coupon-card claimable">
+      <view class="coupon-left">
+        <view class="coupon-value">{{item.valueText}}</view>
+        <view class="coupon-type">{{item.typeText}}</view>
+      </view>
+      <view class="coupon-right">
+        <view class="coupon-name">{{item.name}}</view>
+        <view class="coupon-scope">{{item.scopeText}}</view>
+        <view class="coupon-condition">满{{item.minSpend}}元可用</view>
+        <view class="coupon-time">{{item.startTime}} - {{item.endTime}}</view>
+        <view class="coupon-progress">剩余: {{item.progress}}</view>
+      </view>
+      <view class="coupon-action">
+        <button class="claim-btn" data-id="{{item.id}}" bindtap="claimCoupon">领取</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 我的优惠券列表 -->
+  <view wx:if="{{activeTab === 1}}" class="coupon-list">
+    <view wx:if="{{myCoupons.length === 0}}" class="empty-tip">
+      暂无优惠券
+    </view>
+    <view wx:for="{{myCoupons}}" wx:key="id" class="coupon-card {{item.statusClass}}">
+      <view class="coupon-left">
+        <view class="coupon-value">{{item.valueText}}</view>
+        <view class="coupon-type">{{item.typeText}}</view>
+      </view>
+      <view class="coupon-right">
+        <view class="coupon-name">{{item.name}}</view>
+        <view class="coupon-scope">{{item.scopeText}}</view>
+        <view class="coupon-condition">满{{item.minSpend}}元可用</view>
+        <view class="coupon-time">{{item.startTime}} - {{item.endTime}}</view>
+      </view>
+      <view class="coupon-status">
+        <text class="status-tag {{item.statusClass}}">{{item.statusText}}</text>
+      </view>
+    </view>
+  </view>
+</view>

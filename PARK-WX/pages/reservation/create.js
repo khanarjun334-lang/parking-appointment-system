@@ -196,8 +196,9 @@ Page({
     };
     
     // 如果选择了优惠券，添加到请求数据中
+    // 注意：后端接收的是 couponId（用户优惠券ID）
     if (this.data.selectedCoupon) {
-      data.userCouponId = this.data.selectedCoupon.id;
+      data.couponId = this.data.selectedCoupon.id;
     }
 
     wx.showLoading({ title: '提交中...' });

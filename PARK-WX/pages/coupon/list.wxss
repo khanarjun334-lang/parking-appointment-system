@@ -1,0 +1,191 @@
+.container {
+  padding: 20rpx;
+  background-color: #f5f5f5;
+  min-height: 100vh;
+}
+
+.tabs {
+  display: flex;
+  background-color: #fff;
+  border-radius: 16rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
+}
+
+.tab-item {
+  flex: 1;
+  text-align: center;
+  padding: 24rpx 0;
+  font-size: 28rpx;
+  color: #666;
+  position: relative;
+}
+
+.tab-item.active {
+  color: #007AFF;
+  font-weight: bold;
+}
+
+.tab-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60rpx;
+  height: 4rpx;
+  background-color: #007AFF;
+  border-radius: 2rpx;
+}
+
+.coupon-list {
+  padding-bottom: 40rpx;
+}
+
+.empty-tip {
+  text-align: center;
+  padding: 100rpx 0;
+  color: #999;
+  font-size: 28rpx;
+}
+
+.coupon-card {
+  display: flex;
+  background-color: #fff;
+  border-radius: 16rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
+}
+
+.coupon-card.claimable {
+  border-left: 8rpx solid #007AFF;
+}
+
+.coupon-card.status-unused {
+  border-left: 8rpx solid #52c41a;
+}
+
+.coupon-card.status-used {
+  border-left: 8rpx solid #999;
+  opacity: 0.7;
+}
+
+.coupon-card.status-expired {
+  border-left: 8rpx solid #ff4d4f;
+  opacity: 0.7;
+}
+
+.coupon-left {
+  width: 180rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 30rpx 20rpx;
+  background: linear-gradient(135deg, #007AFF 0%, #0056b3 100%);
+  color: #fff;
+}
+
+.status-unused .coupon-left {
+  background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);
+}
+
+.status-used .coupon-left,
+.status-expired .coupon-left {
+  background: linear-gradient(135deg, #999 0%, #666 100%);
+}
+
+.coupon-value {
+  font-size: 48rpx;
+  font-weight: bold;
+}
+
+.coupon-type {
+  font-size: 22rpx;
+  margin-top: 8rpx;
+}
+
+.coupon-right {
+  flex: 1;
+  padding: 24rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.coupon-name {
+  font-size: 30rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 8rpx;
+}
+
+.coupon-scope {
+  font-size: 24rpx;
+  color: #007AFF;
+  margin-bottom: 8rpx;
+}
+
+.coupon-condition {
+  font-size: 24rpx;
+  color: #666;
+  margin-bottom: 4rpx;
+}
+
+.coupon-time {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.coupon-progress {
+  font-size: 22rpx;
+  color: #ff6b00;
+  margin-top: 8rpx;
+}
+
+.coupon-action {
+  display: flex;
+  align-items: center;
+  padding-right: 24rpx;
+}
+
+.claim-btn {
+  background-color: #007AFF;
+  color: #fff;
+  font-size: 26rpx;
+  padding: 16rpx 32rpx;
+  border-radius: 30rpx;
+  border: none;
+}
+
+.claim-btn::after {
+  border: none;
+}
+
+.coupon-status {
+  display: flex;
+  align-items: center;
+  padding-right: 24rpx;
+}
+
+.status-tag {
+  font-size: 24rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 8rpx;
+}
+
+.status-tag.status-unused {
+  background-color: #e6f7ff;
+  color: #1890ff;
+}
+
+.status-tag.status-used {
+  background-color: #f5f5f5;
+  color: #999;
+}
+
+.status-tag.status-expired {
+  background-color: #fff1f0;
+  color: #ff4d4f;
+}
