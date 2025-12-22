@@ -50,6 +50,8 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
     private final ReservationMapper reservationMapper;
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
+    private final AccountService accountService;
+    private final ParkingLotMapper parkingLotMapper;
 
     @Value("${alipay.sandbox.app-id:}")
     private String alipaySandboxAppId;
@@ -76,10 +78,14 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
     private static final String PAY_TOKEN_KEY_PREFIX = "alipay:sandbox:paytoken:";
     private static final DateTimeFormatter ALIPAY_TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    public PaymentServiceImpl(ReservationMapper reservationMapper, StringRedisTemplate stringRedisTemplate, ObjectMapper objectMapper) {
+    public PaymentServiceImpl(ReservationMapper reservationMapper, StringRedisTemplate stringRedisTemplate, 
+                              ObjectMapper objectMapper, AccountService accountService,
+                              ParkingLotMapper parkingLotMapper) {
         this.reservationMapper = reservationMapper;
         this.stringRedisTemplate = stringRedisTemplate;
         this.objectMapper = objectMapper;
+        this.accountService = accountService;
+        this.parkingLotMapper = parkingLotMapper;
     }
 
     @Override
@@ -120,6 +126,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         reservation.setPayChannel(channel);
         reservation.setPayTime(payment.getPaidAt());
         reservationMapper.updateById(reservation);
+
+        // 支付成功后，将资金入账到平台账户并记录交易流水
+        // Requirements: 4.1, 4.2, 4.3, 4.4
+        creditPlatformAccountForPayment(reservation, amount);
 
         return payment;
     }
@@ -378,6 +388,14 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
                 reservation.setPayChannel("alipay");
                 reservation.setPayTime(paidAt);
                 reservationMapper.updateById(reservation);
+                
+                // 支付成功后，将资金入账到平台账户并记录交易流水
+                // Requirements: 4.1, 4.2, 4.3, 4.4
+                BigDecimal payAmount = reservation.getPayAmount() == null ? 
+                        (totalAmount == null ? BigDecimal.ZERO : totalAmount) : reservation.getPayAmount();
+                if (payAmount.compareTo(BigDecimal.ZERO) > 0) {
+                    creditPlatformAccountForPayment(reservation, payAmount);
+                }
             }
             return true;
         }
@@ -793,5 +811,34 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
                 .replace("'", "&#39;");
+    }
+
+    /**
+     * 支付成功后将资金入账到平台账户
+     * Requirements: 4.1, 4.2, 4.3, 4.4
+     * 
+     * @param reservation 预约订单
+     * @param payAmount 支付金额
+     */
+    private void creditPlatformAccountForPayment(Reservation reservation, BigDecimal payAmount) {
+        if (payAmount == null || payAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+
+        Long lotId = reservation.getLotId();
+        Long operatorId = null;
+
+        // 获取停车场对应的运营商ID
+        if (lotId != null) {
+            ParkingLot parkingLot = parkingLotMapper.selectById(lotId);
+            if (parkingLot != null) {
+                operatorId = parkingLot.getOperatorId();
+            }
+        }
+
+        String remark = String.format("用户支付停车预约订单 %s", reservation.getOrderNo());
+        
+        // 调用账户服务入账
+        accountService.creditPlatformAccount(payAmount, reservation.getOrderNo(), lotId, operatorId, remark);
     }
 }

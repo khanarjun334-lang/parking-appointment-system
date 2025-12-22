@@ -21,7 +21,24 @@ public enum ResultCode {
     
     // 预约错误码 3000~3999
     RESERVATION_CONFLICT(3001, "预约时间冲突"),
-    RESERVATION_EXPIRED(3002, "预约已过期");
+    RESERVATION_EXPIRED(3002, "预约已过期"),
+    
+    // 优惠券错误码 4000~4999
+    COUPON_NOT_FOUND(4001, "优惠券不存在"),
+    COUPON_NOT_STARTED(4002, "优惠券未开始"),
+    COUPON_EXPIRED(4003, "优惠券已过期"),
+    COUPON_ALREADY_CLAIMED(4004, "已领取过该优惠券"),
+    COUPON_QUOTA_EXHAUSTED(4005, "优惠券已领完"),
+    COUPON_NOT_APPLICABLE(4006, "优惠券不适用于该停车场"),
+    COUPON_MIN_SPEND_NOT_MET(4007, "不满足最低消费"),
+    COUPON_ALREADY_USED(4008, "优惠券已使用"),
+    COUPON_PERMISSION_DENIED(4009, "无权创建该优惠券"),
+    
+    // 分账错误码 5000~5999
+    SETTLEMENT_NOT_FOUND(5001, "分账记录不存在"),
+    SETTLEMENT_ALREADY_COMPLETED(5002, "分账已完成"),
+    OPERATOR_ACCOUNT_NOT_FOUND(5003, "运营商账户不存在"),
+    INSUFFICIENT_PLATFORM_BALANCE(5004, "平台账户余额不足");
 
     private final int code;
     private final String message;

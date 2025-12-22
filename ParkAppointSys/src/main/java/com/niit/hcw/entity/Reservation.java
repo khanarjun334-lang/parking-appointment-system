@@ -27,6 +27,18 @@ public class Reservation extends FullEntity {
     private String payChannel;
     private LocalDateTime payTime;
     private String cancelReason;
+    
+    /**
+     * 是否已分账：0-未分账，1-已分账
+     * Requirements: 5.4, 5.5
+     */
+    private Integer settled;
+    
+    /**
+     * 关联分账记录ID
+     * Requirements: 5.4, 5.5
+     */
+    private Long settlementId;
 
     @Version
     private Integer version;
