@@ -98,7 +98,20 @@ const router = createRouter({
               path: 'coupons',
               name: 'marketing-coupons',
               component: () => import('@/views/marketing/CouponListView.vue'),
-              meta: { roles: ['admin'] }
+              meta: { roles: ['admin', 'operator'] }
+            }
+          ]
+        },
+        {
+          path: 'finance',
+          name: 'finance',
+          redirect: '/finance/settlements',
+          children: [
+            {
+              path: 'settlements',
+              name: 'finance-settlements',
+              component: () => import('@/views/finance/SettlementListView.vue'),
+              meta: { roles: ['admin', 'operator'] }
             }
           ]
         },

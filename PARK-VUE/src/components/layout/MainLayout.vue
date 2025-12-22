@@ -49,6 +49,13 @@
             <el-menu-item index="/marketing/coupons">优惠券</el-menu-item>
             <el-menu-item index="/marketing/rules">计费规则</el-menu-item>
           </el-sub-menu>
+          <el-sub-menu index="/finance">
+            <template #title>
+              <el-icon><Wallet /></el-icon>
+              <span>财务管理</span>
+            </template>
+            <el-menu-item index="/finance/settlements">分账记录</el-menu-item>
+          </el-sub-menu>
           <el-sub-menu v-if="!isOperator" index="/system">
             <template #title>
               <el-icon><Setting /></el-icon>
@@ -99,7 +106,7 @@
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { Odometer, Location, List, User, Present, Setting, ArrowDown } from '@element-plus/icons-vue'
+import { Odometer, Location, List, User, Present, Setting, ArrowDown, Wallet } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()

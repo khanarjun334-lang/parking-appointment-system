@@ -162,6 +162,9 @@ export interface Coupon {
   endTime: string;
   totalCount: number;
   status: number;
+  scope: 'platform' | 'operator';
+  operatorId?: number;
+  claimedCount: number;
   createdAt: string;
 }
 
@@ -173,6 +176,79 @@ export interface UserCoupon {
   usedAt?: string;
   orderNo?: string;
   createdAt: string;
+}
+
+// 用户优惠券详情 VO
+export interface UserCouponVO {
+  id: number;
+  couponId: number;
+  name: string;
+  type: 'amount' | 'percent';
+  value: number;
+  minSpend: number;
+  startTime: string;
+  endTime: string;
+  status: 'unused' | 'used' | 'expired';
+  scope: 'platform' | 'operator';
+  operatorId?: number;
+  operatorName?: string;
+  applicable: boolean;
+  notApplicableReason?: string;
+}
+
+// 分账记录
+export interface Settlement {
+  id: number;
+  settlementNo: string;
+  operatorId: number;
+  settleDate: string;
+  orderCount: number;
+  totalAmount: number;
+  platformFee: number;
+  operatorAmount: number;
+  status: 'pending' | 'completed' | 'failed';
+  failReason?: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+// 分账明细
+export interface SettlementItem {
+  id: number;
+  settlementId: number;
+  orderNo: string;
+  lotId: number;
+  payAmount: number;
+  platformFee: number;
+  operatorAmount: number;
+  createdAt: string;
+}
+
+// 分账汇总
+export interface SettlementSummaryVO {
+  totalAmount: number;
+  totalPlatformFee: number;
+  totalOperatorAmount: number;
+  orderCount: number;
+  settlementCount: number;
+}
+
+// 平台账户
+export interface PlatformAccount {
+  id: number;
+  balance: number;
+  frozenAmount: number;
+  updatedAt: string;
+}
+
+// 运营商账户
+export interface OperatorAccount {
+  id: number;
+  operatorId: number;
+  balance: number;
+  frozenAmount: number;
+  settlementRatio: number;
+  updatedAt: string;
 }
 
 // 4. Orders & Reservations

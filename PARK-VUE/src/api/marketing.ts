@@ -1,5 +1,5 @@
 import request from '@/utils/request'
-import type { UserCoupon, Coupon, PricingRule, PricingRuleItem, ApiResponse, PageResult } from '@/types'
+import type { UserCoupon, Coupon, PricingRule, PricingRuleItem, ApiResponse, PageResult, UserCouponVO, Settlement, SettlementSummaryVO } from '@/types'
 
 // User Coupons
 export const getUserCouponsPage = (params: { current: number; size: number }) => {
@@ -25,12 +25,38 @@ export const getMyCoupons = () => {
   })
 }
 
+// 获取我的优惠券详情列表
+export const getMyCouponsDetail = () => {
+  return request<ApiResponse<UserCouponVO[]>>({
+    url: '/user-coupons/my/detail',
+    method: 'get'
+  })
+}
+
+// 获取可用优惠券列表（用于下单时选择）
+export const getApplicableCoupons = (lotId: number, orderAmount: number) => {
+  return request<ApiResponse<UserCouponVO[]>>({
+    url: '/user-coupons/applicable',
+    method: 'get',
+    params: { lotId, orderAmount }
+  })
+}
+
 // Coupons
-export const getCouponsPage = (params: { current: number; size: number; name?: string; type?: string; status?: number }) => {
+export const getCouponsPage = (params: { current: number; size: number; name?: string; type?: string; status?: number; scope?: string }) => {
   return request<ApiResponse<PageResult<Coupon>>>({
     url: '/coupons/page',
     method: 'get',
     params
+  })
+}
+
+// 获取可领取优惠券列表
+export const getClaimableCoupons = (lotId?: number) => {
+  return request<ApiResponse<Coupon[]>>({
+    url: '/coupons/claimable',
+    method: 'get',
+    params: lotId ? { lotId } : {}
   })
 }
 
@@ -54,6 +80,34 @@ export const deleteCoupon = (id: number) => {
   return request<ApiResponse<boolean>>({
     url: `/coupons/${id}`,
     method: 'delete'
+  })
+}
+
+// Settlements 分账记录
+export const getSettlementsPage = (params: { 
+  current: number; 
+  size: number; 
+  operatorId?: number;
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+}) => {
+  return request<ApiResponse<PageResult<Settlement>>>({
+    url: '/settlements/page',
+    method: 'get',
+    params
+  })
+}
+
+export const getSettlementSummary = (params: {
+  operatorId?: number;
+  startDate?: string;
+  endDate?: string;
+}) => {
+  return request<ApiResponse<SettlementSummaryVO>>({
+    url: '/settlements/summary',
+    method: 'get',
+    params
   })
 }
 

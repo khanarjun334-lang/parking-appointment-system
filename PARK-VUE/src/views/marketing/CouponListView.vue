@@ -23,6 +23,12 @@
             <el-option label="折扣" value="percent" />
           </el-select>
         </el-form-item>
+        <el-form-item label="作用域">
+          <el-select v-model="searchForm.scope" placeholder="作用域" clearable>
+            <el-option label="平台级" value="platform" />
+            <el-option label="运营商级" value="operator" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="searchForm.status" placeholder="状态" clearable>
             <el-option label="启用" :value="1" />
@@ -40,13 +46,45 @@
         <el-table-column type="selection" width="50" />
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="name" label="名称" />
-        <el-table-column prop="type" label="类型" />
-        <el-table-column prop="value" label="面额/折扣" />
-        <el-table-column prop="minSpend" label="最低消费" />
-        <el-table-column prop="startTime" label="开始时间" />
-        <el-table-column prop="endTime" label="结束时间" />
-        <el-table-column prop="totalCount" label="发放总量" />
-        <el-table-column prop="status" label="状态" />
+        <el-table-column prop="type" label="类型" width="80">
+          <template #default="scope">
+            <el-tag :type="scope.row.type === 'amount' ? 'success' : 'warning'">
+              {{ scope.row.type === 'amount' ? '满减' : '折扣' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="value" label="面额/折扣" width="100">
+          <template #default="scope">
+            {{ scope.row.type === 'amount' ? `¥${scope.row.value}` : `${scope.row.value}折` }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="minSpend" label="最低消费" width="100">
+          <template #default="scope">
+            ¥{{ scope.row.minSpend }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="scope" label="作用域" width="100">
+          <template #default="scope">
+            <el-tag :type="scope.row.scope === 'platform' ? 'primary' : 'info'">
+              {{ scope.row.scope === 'platform' ? '平台级' : '运营商级' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="领取进度" width="120">
+          <template #default="scope">
+            <span v-if="scope.row.totalCount === -1">无限量</span>
+            <span v-else>{{ scope.row.claimedCount || 0 }}/{{ scope.row.totalCount }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="startTime" label="开始时间" width="160" />
+        <el-table-column prop="endTime" label="结束时间" width="160" />
+        <el-table-column prop="status" label="状态" width="80">
+          <template #default="scope">
+            <el-tag :type="scope.row.status === 1 ? 'success' : 'danger'">
+              {{ scope.row.status === 1 ? '启用' : '停用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="200">
           <template #default="scope">
             <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
@@ -84,9 +122,11 @@
         </el-form-item>
         <el-form-item label="面额/折扣" required>
           <el-input-number v-model="form.value" :precision="2" />
+          <span class="ml-2 text-gray-500">{{ form.type === 'amount' ? '元' : '折（如9表示9折）' }}</span>
         </el-form-item>
         <el-form-item label="最低消费">
           <el-input-number v-model="form.minSpend" :precision="2" />
+          <span class="ml-2 text-gray-500">元</span>
         </el-form-item>
         <el-form-item label="开始时间" required>
           <el-date-picker v-model="form.startTime" type="datetime" format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" />
@@ -95,7 +135,8 @@
           <el-date-picker v-model="form.endTime" type="datetime" format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" />
         </el-form-item>
         <el-form-item label="发放总量">
-          <el-input-number v-model="form.totalCount" />
+          <el-input-number v-model="form.totalCount" :min="-1" />
+          <span class="ml-2 text-gray-500">-1表示无限量</span>
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
@@ -124,7 +165,7 @@ const pageSize = ref(10)
 const total = ref(0)
 const selectedRows = ref<Coupon[]>([])
 const fileInputRef = ref<HTMLInputElement | null>(null)
-const searchForm = ref<{ name?: string; type?: string; status?: number }>({})
+const searchForm = ref<{ name?: string; type?: string; status?: number; scope?: string }>({})
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -136,6 +177,7 @@ const loadData = async () => {
     const params: any = { current: currentPage.value, size: pageSize.value }
     if (searchForm.value.name) params.name = searchForm.value.name
     if (searchForm.value.type) params.type = searchForm.value.type
+    if (searchForm.value.scope) params.scope = searchForm.value.scope
     if (typeof searchForm.value.status === 'number') params.status = searchForm.value.status
     const res = await getCouponsPage(params)
     if (res.code === 200) {
