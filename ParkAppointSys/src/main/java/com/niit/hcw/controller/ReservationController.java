@@ -30,6 +30,10 @@ import com.niit.hcw.entity.ParkingLot;
 import com.niit.hcw.entity.User;
 import com.niit.hcw.entity.OperatorParkingLot;
 import com.niit.hcw.service.OperatorParkingLotService;
+import com.niit.hcw.common.ResultCode;
+import com.niit.hcw.exception.BusinessException;
+import cn.hutool.extra.qrcode.QrConfig;
+import cn.hutool.extra.qrcode.QrCodeUtil;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.Set;
@@ -39,6 +43,7 @@ import java.util.HashSet;
 @Tag(name = "ReservationController-预约接口", description = "停车预约管理")
 @RequestMapping("/reservations")
 public class ReservationController extends BaseController<ReservationService, Reservation> {
+    private static final String QR_PREFIX = "parking:reservation:";
     @Autowired
     private ParkingLotService parkingLotService;
     @Autowired
@@ -159,6 +164,67 @@ public class ReservationController extends BaseController<ReservationService, Re
 
         if (r.getUserId() == null || !r.getUserId().equals(userId)) {
             throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN);
+        }
+        return Result.success(r);
+    }
+
+    @GetMapping("/{orderNo}/qrcode")
+    @Operation(summary = "生成订单二维码", description = "生成用于入场核销的订单二维码(Base64)")
+    public Result<String> generateOrderQrCode(@PathVariable String orderNo) {
+        StpUtil.checkLogin();
+        Reservation r = service.getOne(new LambdaQueryWrapper<Reservation>().eq(Reservation::getOrderNo, orderNo));
+        if (r == null) {
+            throw new BusinessException(ResultCode.FAILED, "订单不存在");
+        }
+
+        if (!StpUtil.hasRole("admin")) {
+            Long userId = StpUtil.getLoginIdAsLong();
+            if (StpUtil.hasRole("operator")) {
+                User u = userService.getById(userId);
+                if (u == null || u.getOperatorId() == null) {
+                    throw new BusinessException(ResultCode.FORBIDDEN);
+                }
+                List<Long> mappedIds = operatorParkingLotService.list(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<OperatorParkingLot>()
+                        .eq(OperatorParkingLot::getOperatorId, u.getOperatorId()))
+                        .stream().map(OperatorParkingLot::getLotId).collect(Collectors.toList());
+                List<ParkingLot> ownedLots = parkingLotService.list(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ParkingLot>()
+                        .eq(ParkingLot::getOperatorId, u.getOperatorId()));
+                Set<Long> unionIds = new HashSet<>(mappedIds);
+                unionIds.addAll(ownedLots.stream().map(ParkingLot::getId).collect(Collectors.toSet()));
+                if (!unionIds.contains(r.getLotId())) {
+                    throw new BusinessException(ResultCode.FORBIDDEN);
+                }
+            } else {
+                if (r.getUserId() == null || !r.getUserId().equals(userId)) {
+                    throw new BusinessException(ResultCode.FORBIDDEN);
+                }
+            }
+        }
+
+        String content = QR_PREFIX + r.getOrderNo();
+        QrConfig qrConfig = new QrConfig(300, 300);
+        String base64 = QrCodeUtil.generateAsBase64(content, qrConfig, "png");
+        if (base64 == null || base64.trim().isEmpty()) {
+            throw new BusinessException(ResultCode.FAILED, "二维码生成失败");
+        }
+        return Result.success("data:image/png;base64," + base64);
+    }
+
+    @PostMapping("/qrcode/verify")
+    @Operation(summary = "核销二维码-查询订单", description = "解析二维码内容并返回订单信息")
+    public Result<Reservation> verifyOrderQrCode(@RequestParam String qrCodeContent) {
+        StpUtil.checkLogin();
+        if (!StpUtil.hasRole("admin") && !StpUtil.hasRole("operator")) {
+            throw new BusinessException(ResultCode.FORBIDDEN);
+        }
+        if (qrCodeContent == null || qrCodeContent.trim().isEmpty()) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "二维码内容为空");
+        }
+        String raw = qrCodeContent.trim();
+        String orderNo = raw.startsWith(QR_PREFIX) ? raw.substring(QR_PREFIX.length()) : raw;
+        Reservation r = service.getOne(new LambdaQueryWrapper<Reservation>().eq(Reservation::getOrderNo, orderNo));
+        if (r == null) {
+            throw new BusinessException(ResultCode.FAILED, "订单不存在");
         }
         return Result.success(r);
     }

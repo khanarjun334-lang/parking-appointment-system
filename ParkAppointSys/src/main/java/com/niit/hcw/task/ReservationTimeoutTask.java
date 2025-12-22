@@ -62,5 +62,29 @@ public class ReservationTimeoutTask {
                 parkingLotMapper.updateById(lotUpdate);
             }
         }
+
+        LocalDateTime now = LocalDateTime.now();
+        List<Reservation> paidExpired = reservationMapper.selectList(new LambdaQueryWrapper<Reservation>()
+                .eq(Reservation::getStatus, "PAID")
+                .lt(Reservation::getEndTime, now));
+        for (Reservation r : paidExpired) {
+            r.setStatus("completed");
+            reservationMapper.updateById(r);
+            reservationSlotMapper.delete(new LambdaQueryWrapper<ReservationSlot>()
+                    .eq(ReservationSlot::getReservationId, r.getId()));
+            if (r.getSpaceId() != null) {
+                ParkingSpace update = new ParkingSpace();
+                update.setId(r.getSpaceId());
+                update.setStatus("available");
+                parkingSpaceMapper.updateById(update);
+                Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
+                        .eq(ParkingSpace::getLotId, r.getLotId())
+                        .eq(ParkingSpace::getStatus, "available"));
+                ParkingLot lotUpdate = new ParkingLot();
+                lotUpdate.setId(r.getLotId());
+                lotUpdate.setAvailableSpaces(c == null ? 0 : c.intValue());
+                parkingLotMapper.updateById(lotUpdate);
+            }
+        }
     }
 }

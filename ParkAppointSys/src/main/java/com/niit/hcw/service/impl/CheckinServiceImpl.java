@@ -44,6 +44,12 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
     public Checkin entry(Long lotId, String vehiclePlate, Long reservationId, Long gateId, LocalDateTime entryTime, String entryImage) {
         Reservation reservation = null;
         if (reservationId != null) {
+            Long existing = this.count(new LambdaQueryWrapper<Checkin>()
+                    .eq(Checkin::getReservationId, reservationId)
+                    .eq(Checkin::getStatus, "parking"));
+            if (existing != null && existing > 0) {
+                throw new BusinessException(ResultCode.FAILED, "该订单已入场");
+            }
             reservation = reservationMapper.selectById(reservationId);
             if (reservation == null) {
                 throw new BusinessException(ResultCode.FAILED, "预约单不存在");
