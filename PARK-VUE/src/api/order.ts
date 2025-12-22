@@ -1,5 +1,5 @@
 import request from '@/utils/request'
-import type { Reservation, PageResult, ApiResponse } from '@/types'
+import type { Reservation, PageResult, ApiResponse, Checkin } from '@/types'
 
 export const getOrdersPage = (params: { current: number; size: number; orderNo?: string; vehiclePlate?: string; status?: string }) => {
   return request<ApiResponse<PageResult<Reservation>>>({
@@ -36,5 +36,21 @@ export const deleteOrder = (id: number) => {
   return request<ApiResponse<boolean>>({
     url: `/reservations/${id}`,
     method: 'delete'
+  })
+}
+
+export const verifyOrderQrCode = (qrCodeContent: string) => {
+  return request<ApiResponse<Reservation>>({
+    url: '/reservations/qrcode/verify',
+    method: 'post',
+    params: { qrCodeContent }
+  })
+}
+
+export const entryByQrCode = (qrCodeContent: string, gateId?: number) => {
+  return request<ApiResponse<Checkin>>({
+    url: '/checkins/entry/qrcode',
+    method: 'post',
+    params: gateId != null ? { qrCodeContent, gateId } : { qrCodeContent }
   })
 }

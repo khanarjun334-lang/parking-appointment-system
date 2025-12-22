@@ -33,6 +33,10 @@
             <el-icon><List /></el-icon>
             <span>订单管理</span>
           </el-menu-item>
+          <el-menu-item index="/qrcode/verify">
+            <el-icon><List /></el-icon>
+            <span>二维码核销</span>
+          </el-menu-item>
           <el-menu-item v-if="!isOperator" index="/users">
             <el-icon><User /></el-icon>
             <span>用户管理</span>

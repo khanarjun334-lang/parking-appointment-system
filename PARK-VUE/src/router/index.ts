@@ -72,6 +72,12 @@ const router = createRouter({
           component: () => import('@/views/order/OrderListView.vue')
         },
         {
+          path: 'qrcode/verify',
+          name: 'qrcode-verify',
+          component: () => import('@/views/order/QrVerifyView.vue'),
+          meta: { roles: ['admin', 'operator'] }
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/user/UserListView.vue'),

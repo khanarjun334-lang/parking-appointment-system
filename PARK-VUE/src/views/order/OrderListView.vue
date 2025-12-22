@@ -3,6 +3,7 @@
     <div class="flex justify-between items-center mb-4">
       <h2 class="text-2xl font-bold">订单列表</h2>
       <div class="space-x-2">
+        <el-button type="primary" @click="goQrVerify">二维码核销</el-button>
         <el-button type="success" @click="handleExport">导出 Excel</el-button>
         <el-button type="warning" :disabled="selectedRows.length === 0" @click="handleBatchCancel">批量取消</el-button>
         <el-button type="danger" :disabled="selectedRows.length === 0" @click="handleBatchDelete">批量删除</el-button>
@@ -40,6 +41,11 @@
         <el-table-column type="selection" width="50" />
         <el-table-column prop="orderNo" label="订单号" width="180" />
         <el-table-column prop="vehiclePlate" label="车牌号" />
+        <el-table-column label="停车场">
+          <template #default="scope">
+            {{ getLotName(scope.row.lotId) }}
+          </template>
+        </el-table-column>
         <el-table-column prop="startTime" label="开始时间" />
         <el-table-column prop="endTime" label="结束时间" />
         <el-table-column prop="payAmount" label="实付金额" />
@@ -71,11 +77,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, onMounted, onActivated } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { getOrdersPage, cancelOrder, deleteOrder } from '@/api/order'
+import { getParkingLotsList } from '@/api/parking'
 import type { Reservation } from '@/types'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -86,7 +93,20 @@ const pageSize = ref(10)
 const total = ref(0)
 const selectedRows = ref<Reservation[]>([])
 const route = useRoute()
+const router = useRouter()
 const searchForm = ref<{ orderNo?: string; vehiclePlate?: string; status?: string; lotId?: string | number }>({})
+const lotNameMap = ref<Record<number, string>>({})
+
+const consumeOrdersRefreshFlag = () => {
+  const v = sessionStorage.getItem('orders_need_refresh')
+  if (v) sessionStorage.removeItem('orders_need_refresh')
+  return !!v
+}
+
+const getLotName = (lotId?: number) => {
+  if (lotId == null) return ''
+  return lotNameMap.value[lotId] || String(lotId)
+}
 
 const loadData = async () => {
   loading.value = true
@@ -177,9 +197,11 @@ const handleExport = () => {
   const data = tableData.value.map((x) => ({
     订单号: x.orderNo,
     车牌号: x.vehiclePlate,
+    停车场: getLotName(x.lotId),
     开始时间: x.startTime,
     结束时间: x.endTime,
     总金额: x.totalAmount,
+    优惠金额: x.discountAmount,
     实付金额: x.payAmount,
     状态: x.status,
     创建时间: x.createdAt
@@ -191,11 +213,35 @@ const handleExport = () => {
   saveAs(new Blob([wbout], { type: 'application/octet-stream' }), 'orders.xlsx')
 }
 
+const goQrVerify = () => {
+  router.push('/qrcode/verify')
+}
+
+const loadLotNames = async () => {
+  const res = await getParkingLotsList()
+  if (res.code !== 200) return
+  const map: Record<number, string> = {}
+  for (const lot of res.data || []) {
+    if (lot && lot.id != null) {
+      map[lot.id] = lot.name
+    }
+  }
+  lotNameMap.value = map
+}
+
 onMounted(() => {
   const lotIdFromQuery = route.query.lotId as string | undefined
   if (lotIdFromQuery) {
     searchForm.value.lotId = lotIdFromQuery
   }
+  consumeOrdersRefreshFlag()
+  loadLotNames()
   loadData()
+})
+
+onActivated(() => {
+  if (consumeOrdersRefreshFlag()) {
+    loadData()
+  }
 })
 </script>
