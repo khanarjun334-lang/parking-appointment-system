@@ -27,14 +27,6 @@ function addMinutes(d, minutes) {
   return new Date(d.getTime() + minutes * 60 * 1000);
 }
 
-// 计算预估停车费用（简单估算：每小时5元，最低5元）
-function estimateParkingFee(startDate, startTime, endDate, endTime) {
-  const start = parseLocalDateTime(startDate, startTime);
-  const end = parseLocalDateTime(endDate, endTime);
-  const hours = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60)));
-  return hours * 5; // 每小时5元
-}
-
 Page({
   data: {
     lotId: null,
@@ -49,7 +41,10 @@ Page({
     // 优惠券相关
     applicableCoupons: [],
     selectedCoupon: null,
-    showCouponModal: false
+    showCouponModal: false,
+    // 费用预估
+    feeEstimate: null,
+    feeLoading: false
   },
 
   onLoad(options) {
@@ -67,7 +62,7 @@ Page({
     });
     
     this.loadVehicles();
-    this.loadApplicableCoupons();
+    this.loadFeeEstimate();
   },
 
   loadVehicles() {
@@ -80,7 +75,6 @@ Page({
         });
         this.setData({ vehicles });
         if (vehicles.length > 0) {
-           // Find default or select first
            const defaultIdx = vehicles.findIndex(v => v.isDefault === 1);
            const idx = defaultIdx >= 0 ? defaultIdx : 0;
            this.setData({ 
@@ -92,21 +86,41 @@ Page({
     });
   },
 
-  loadApplicableCoupons() {
-    const lotId = this.data.lotId;
-    // 根据停车时长计算预估费用
-    const orderAmount = estimateParkingFee(
-      this.data.startDate, 
-      this.data.startTime, 
-      this.data.endDate, 
-      this.data.endTime
-    );
-    get(API.COUPON_APPLICABLE, { lotId, orderAmount }).then(res => {
-      if (res.code === 200) {
-        this.setData({ applicableCoupons: res.data || [] });
+  // 加载费用预估（包含收费规则和可用优惠券）
+  loadFeeEstimate() {
+    const { lotId, startDate, startTime, endDate, endTime, selectedCoupon } = this.data;
+    if (!lotId || !startDate || !startTime || !endDate || !endTime) return;
+    
+    const startTimeStr = `${startDate} ${startTime}:00`;
+    const endTimeStr = `${endDate} ${endTime}:00`;
+    
+    const params = {
+      lotId,
+      startTime: startTimeStr,
+      endTime: endTimeStr
+    };
+    
+    if (selectedCoupon) {
+      params.couponId = selectedCoupon.id;
+    }
+    
+    this.setData({ feeLoading: true });
+    
+    // 同时加载费用预估和可用优惠券
+    Promise.all([
+      get(API.RESERVATION_ESTIMATE_FEE, params),
+      get(API.COUPON_APPLICABLE, { lotId, orderAmount: 9999 }) // 先获取所有优惠券，后端会标记是否可用
+    ]).then(([feeRes, couponRes]) => {
+      if (feeRes.code === 200) {
+        this.setData({ feeEstimate: feeRes.data });
+      }
+      if (couponRes.code === 200) {
+        this.setData({ applicableCoupons: couponRes.data || [] });
       }
     }).catch(() => {
       // 忽略错误
+    }).finally(() => {
+      this.setData({ feeLoading: false });
     });
   },
 
@@ -127,6 +141,9 @@ Page({
     this.setData({ 
       selectedCoupon: coupon,
       showCouponModal: false
+    }, () => {
+      // 选择优惠券后重新计算费用
+      this.loadFeeEstimate();
     });
   },
 
@@ -154,12 +171,14 @@ Page({
     const nextEndDate = formatDate(endDt);
     const nextEndTime = formatTime(endDt);
 
-    if (
+    const changed = (
       nextStartDate !== this.data.startDate ||
       nextStartTime !== this.data.startTime ||
       nextEndDate !== this.data.endDate ||
       nextEndTime !== this.data.endTime
-    ) {
+    );
+
+    if (changed) {
       this.setData({
         startDate: nextStartDate,
         startTime: nextStartTime,
@@ -169,8 +188,8 @@ Page({
       });
     }
     
-    // 时间变化后重新加载可用优惠券
-    this.loadApplicableCoupons();
+    // 时间变化后重新加载费用预估
+    this.loadFeeEstimate();
   },
 
   bindStartDateChange(e) { this.setData({ startDate: e.detail.value }, () => this.normalizeTimes()); },
@@ -191,7 +210,6 @@ Page({
     const start = `${this.data.startDate} ${this.data.startTime}:00`;
     const end = `${this.data.endDate} ${this.data.endTime}:00`;
 
-    // Simple validation
     const startDt = new Date(start.replace(/-/g, '/'));
     const endDt = new Date(end.replace(/-/g, '/'));
     if (startDt >= endDt) {
@@ -209,12 +227,10 @@ Page({
     const data = {
       lotId: this.data.lotId,
       vehiclePlate: this.data.vehiclePlate,
-      startTime: start.replace(' ', 'T'), // ISO format might be needed
+      startTime: start.replace(' ', 'T'),
       endTime: end.replace(' ', 'T')
     };
     
-    // 如果选择了优惠券，添加到请求数据中
-    // 注意：后端接收的是 couponId（用户优惠券ID）
     if (this.data.selectedCoupon) {
       data.couponId = this.data.selectedCoupon.id;
     }

@@ -16,6 +16,7 @@ const API = {
   RESERVATION_LIST: '/reservations/my',
   RESERVATION_DETAIL: '/reservations',
   RESERVATION_CANCEL: '/reservations',
+  RESERVATION_ESTIMATE_FEE: '/reservations/estimate-fee',
   PAYMENT_PAY: '/payments/pay',
   ALIPAY_SANDBOX_CREATE: '/payments/alipay/sandbox/create',
   ALIPAY_SANDBOX_SYNC: '/payments/alipay/sandbox/sync',

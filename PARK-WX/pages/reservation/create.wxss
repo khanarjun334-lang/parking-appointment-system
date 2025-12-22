@@ -173,3 +173,109 @@
   font-size: 36rpx;
   color: #007AFF;
 }
+
+/* 费用明细卡片 */
+.fee-card {
+  background-color: #fff;
+  border-radius: 16rpx;
+  margin-bottom: 30rpx;
+  overflow: hidden;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+}
+
+.fee-header {
+  padding: 24rpx 30rpx;
+  background: linear-gradient(135deg, #007AFF 0%, #0056b3 100%);
+  color: #fff;
+}
+
+.fee-title {
+  font-size: 32rpx;
+  font-weight: bold;
+  display: block;
+}
+
+.fee-rule {
+  font-size: 24rpx;
+  opacity: 0.9;
+  margin-top: 8rpx;
+  display: block;
+}
+
+.fee-body {
+  padding: 20rpx 30rpx;
+}
+
+.fee-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.fee-row:last-child {
+  border-bottom: none;
+}
+
+.fee-label {
+  font-size: 28rpx;
+  color: #666;
+}
+
+.fee-value {
+  font-size: 28rpx;
+  color: #333;
+}
+
+.fee-cap {
+  color: #52c41a;
+}
+
+.fee-multiplier .fee-label,
+.fee-multiplier .fee-value {
+  color: #1890ff;
+  font-size: 26rpx;
+}
+
+.fee-original .fee-label,
+.fee-original .fee-value {
+  font-weight: 500;
+  color: #333;
+}
+
+.fee-discount .fee-label {
+  color: #ff6b00;
+}
+
+.fee-discount .fee-value {
+  color: #ff6b00;
+}
+
+.fee-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx 30rpx;
+  background-color: #fafafa;
+  border-top: 1rpx solid #f0f0f0;
+}
+
+.fee-total-label {
+  font-size: 30rpx;
+  color: #333;
+  font-weight: 500;
+}
+
+.fee-total-value {
+  font-size: 40rpx;
+  color: #ff4d4f;
+  font-weight: bold;
+}
+
+.fee-loading {
+  text-align: center;
+  padding: 40rpx;
+  color: #999;
+  font-size: 28rpx;
+}

@@ -95,8 +95,15 @@ Page({
     if (type === 'amount') {
       return `¥${value}`;
     } else {
-      // 折扣券：value 表示优惠百分比，如 10 表示优惠10%（即打9折）
-      const discount = (100 - value) / 10;
+      // 折扣券：value 表示打几折
+      // 如果 value >= 10，认为是百分比（如90表示9折）
+      // 如果 value < 10，认为是直接的折扣值（如9表示9折）
+      let discount;
+      if (value >= 10) {
+        discount = value / 10; // 90 -> 9折
+      } else {
+        discount = value; // 9 -> 9折
+      }
       return `${discount}折`;
     }
   },
