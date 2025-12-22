@@ -1,6 +1,27 @@
 const { API } = require('../../config/api.js');
 const { get, post } = require('../../utils/request.js');
 
+// 格式化日期时间，只显示日期部分
+function formatDateTime(dateStr) {
+  if (!dateStr) return '';
+  // 处理 "2025-01-01 00:00:00" 或 "2025-01-01T00:00:00" 格式
+  const date = dateStr.split(' ')[0].split('T')[0];
+  return date;
+}
+
+// 格式化有效期显示
+function formatValidTime(startTime, endTime) {
+  const start = formatDateTime(startTime);
+  const end = formatDateTime(endTime);
+  if (start && end) {
+    return `${start} 至 ${end}`;
+  }
+  if (end) {
+    return `${end} 前有效`;
+  }
+  return '长期有效';
+}
+
 Page({
   data: {
     activeTab: 0,
@@ -40,9 +61,10 @@ Page({
         const coupons = (res.data || []).map(c => ({
           ...c,
           typeText: c.type === 'amount' ? '满减券' : '折扣券',
-          valueText: c.type === 'amount' ? `¥${c.value}` : `${c.value}折`,
+          valueText: this.formatCouponValue(c.type, c.value),
           scopeText: c.scope === 'platform' ? '全平台通用' : '指定停车场',
-          progress: c.totalCount === -1 ? '不限量' : `${c.claimedCount || 0}/${c.totalCount}`
+          progress: c.totalCount === -1 ? '不限量' : `${c.claimedCount || 0}/${c.totalCount}`,
+          validTimeText: formatValidTime(c.startTime, c.endTime)
         }));
         this.setData({ claimableCoupons: coupons });
       }
@@ -57,14 +79,26 @@ Page({
         const coupons = (res.data || []).map(c => ({
           ...c,
           typeText: c.type === 'amount' ? '满减券' : '折扣券',
-          valueText: c.type === 'amount' ? `¥${c.value}` : `${c.value}折`,
+          valueText: this.formatCouponValue(c.type, c.value),
           scopeText: c.scope === 'platform' ? '全平台通用' : (c.operatorName || '指定停车场'),
           statusText: this.getStatusText(c.status),
-          statusClass: this.getStatusClass(c.status)
+          statusClass: this.getStatusClass(c.status),
+          validTimeText: formatValidTime(c.startTime, c.endTime)
         }));
         this.setData({ myCoupons: coupons });
       }
     });
+  },
+
+  // 格式化优惠券面值显示
+  formatCouponValue(type, value) {
+    if (type === 'amount') {
+      return `¥${value}`;
+    } else {
+      // 折扣券：value 表示优惠百分比，如 10 表示优惠10%（即打9折）
+      const discount = (100 - value) / 10;
+      return `${discount}折`;
+    }
   },
 
   getStatusText(status) {

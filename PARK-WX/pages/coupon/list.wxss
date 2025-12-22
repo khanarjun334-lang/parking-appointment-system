@@ -49,88 +49,129 @@
   font-size: 28rpx;
 }
 
+/* 优惠券卡片 */
 .coupon-card {
   display: flex;
   background-color: #fff;
   border-radius: 16rpx;
   margin-bottom: 20rpx;
-  overflow: hidden;
-  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
+  overflow: visible;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+  min-height: 140rpx;
+  position: relative;
 }
 
+/* 可领取的卡片稍高，因为有按钮 */
 .coupon-card.claimable {
-  border-left: 8rpx solid #007AFF;
+  min-height: 160rpx;
 }
 
-.coupon-card.status-unused {
-  border-left: 8rpx solid #52c41a;
+/* 卡券凹槽效果 */
+.coupon-card::before,
+.coupon-card::after {
+  content: '';
+  position: absolute;
+  left: 140rpx;
+  width: 20rpx;
+  height: 20rpx;
+  background-color: #f5f5f5;
+  border-radius: 50%;
+  z-index: 1;
 }
 
-.coupon-card.status-used {
-  border-left: 8rpx solid #999;
-  opacity: 0.7;
+.coupon-card::before {
+  top: -10rpx;
 }
 
-.coupon-card.status-expired {
-  border-left: 8rpx solid #ff4d4f;
-  opacity: 0.7;
+.coupon-card::after {
+  bottom: -10rpx;
 }
 
+/* 左侧金额区域 */
 .coupon-left {
-  width: 180rpx;
+  width: 160rpx;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 30rpx 20rpx;
   background: linear-gradient(135deg, #007AFF 0%, #0056b3 100%);
   color: #fff;
+  flex-shrink: 0;
 }
 
-.status-unused .coupon-left {
+.coupon-card.status-unused .coupon-left {
   background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);
 }
 
-.status-used .coupon-left,
-.status-expired .coupon-left {
-  background: linear-gradient(135deg, #999 0%, #666 100%);
+.coupon-card.status-used .coupon-left,
+.coupon-card.status-expired .coupon-left {
+  background: linear-gradient(135deg, #bfbfbf 0%, #8c8c8c 100%);
 }
 
 .coupon-value {
-  font-size: 48rpx;
+  font-size: 40rpx;
   font-weight: bold;
+  line-height: 1;
 }
 
 .coupon-type {
-  font-size: 22rpx;
+  font-size: 20rpx;
   margin-top: 8rpx;
+  opacity: 0.9;
 }
 
+/* 右侧区域 */
 .coupon-right {
   flex: 1;
-  padding: 24rpx;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  padding: 16rpx 20rpx;
+  min-width: 0;
 }
 
-.coupon-name {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 8rpx;
+/* 上方行：信息区域 */
+.coupon-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 下方行：按钮区域 */
+.coupon-row-bottom {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12rpx;
+}
+
+/* 优惠券信息 */
+.coupon-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8rpx 16rpx;
 }
 
 .coupon-scope {
   font-size: 24rpx;
   color: #007AFF;
-  margin-bottom: 8rpx;
+  font-weight: 500;
+}
+
+.coupon-card.status-unused .coupon-scope {
+  color: #52c41a;
+}
+
+.coupon-card.status-used .coupon-scope,
+.coupon-card.status-expired .coupon-scope {
+  color: #999;
 }
 
 .coupon-condition {
-  font-size: 24rpx;
+  font-size: 22rpx;
   color: #666;
-  margin-bottom: 4rpx;
 }
 
 .coupon-time {
@@ -141,21 +182,17 @@
 .coupon-progress {
   font-size: 22rpx;
   color: #ff6b00;
-  margin-top: 8rpx;
 }
 
-.coupon-action {
-  display: flex;
-  align-items: center;
-  padding-right: 24rpx;
-}
-
+/* 领取按钮 */
 .claim-btn {
-  background-color: #007AFF;
+  background: linear-gradient(135deg, #007AFF 0%, #0056b3 100%);
   color: #fff;
-  font-size: 26rpx;
-  padding: 16rpx 32rpx;
-  border-radius: 30rpx;
+  font-size: 24rpx;
+  padding: 0 28rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  border-radius: 28rpx;
   border: none;
 }
 
@@ -163,16 +200,17 @@
   border: none;
 }
 
+/* 状态标签区域 */
 .coupon-status {
-  display: flex;
-  align-items: center;
-  padding-right: 24rpx;
+  flex-shrink: 0;
+  margin-left: 16rpx;
 }
 
 .status-tag {
-  font-size: 24rpx;
-  padding: 8rpx 16rpx;
-  border-radius: 8rpx;
+  font-size: 22rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 6rpx;
+  font-weight: 500;
 }
 
 .status-tag.status-unused {
@@ -188,4 +226,15 @@
 .status-tag.status-expired {
   background-color: #fff1f0;
   color: #ff4d4f;
+}
+
+/* 已使用/已过期的卡片样式 */
+.coupon-card.status-used,
+.coupon-card.status-expired {
+  opacity: 0.75;
+}
+
+.coupon-card.status-used .coupon-name,
+.coupon-card.status-expired .coupon-name {
+  color: #999;
 }

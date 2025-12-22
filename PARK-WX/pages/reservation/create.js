@@ -27,6 +27,14 @@ function addMinutes(d, minutes) {
   return new Date(d.getTime() + minutes * 60 * 1000);
 }
 
+// 计算预估停车费用（简单估算：每小时5元，最低5元）
+function estimateParkingFee(startDate, startTime, endDate, endTime) {
+  const start = parseLocalDateTime(startDate, startTime);
+  const end = parseLocalDateTime(endDate, endTime);
+  const hours = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60)));
+  return hours * 5; // 每小时5元
+}
+
 Page({
   data: {
     lotId: null,
@@ -86,7 +94,13 @@ Page({
 
   loadApplicableCoupons() {
     const lotId = this.data.lotId;
-    const orderAmount = 10; // 预估金额，实际应根据时长计算
+    // 根据停车时长计算预估费用
+    const orderAmount = estimateParkingFee(
+      this.data.startDate, 
+      this.data.startTime, 
+      this.data.endDate, 
+      this.data.endTime
+    );
     get(API.COUPON_APPLICABLE, { lotId, orderAmount }).then(res => {
       if (res.code === 200) {
         this.setData({ applicableCoupons: res.data || [] });
@@ -150,9 +164,13 @@ Page({
         startDate: nextStartDate,
         startTime: nextStartTime,
         endDate: nextEndDate,
-        endTime: nextEndTime
+        endTime: nextEndTime,
+        selectedCoupon: null // 时间变化时清除已选优惠券
       });
     }
+    
+    // 时间变化后重新加载可用优惠券
+    this.loadApplicableCoupons();
   },
 
   bindStartDateChange(e) { this.setData({ startDate: e.detail.value }, () => this.normalizeTimes()); },

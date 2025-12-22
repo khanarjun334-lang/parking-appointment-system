@@ -23,14 +23,17 @@
         <view class="coupon-type">{{item.typeText}}</view>
       </view>
       <view class="coupon-right">
-        <view class="coupon-name">{{item.name}}</view>
-        <view class="coupon-scope">{{item.scopeText}}</view>
-        <view class="coupon-condition">满{{item.minSpend}}元可用</view>
-        <view class="coupon-time">{{item.startTime}} - {{item.endTime}}</view>
-        <view class="coupon-progress">剩余: {{item.progress}}</view>
-      </view>
-      <view class="coupon-action">
-        <button class="claim-btn" data-id="{{item.id}}" bindtap="claimCoupon">领取</button>
+        <view class="coupon-row-top">
+          <view class="coupon-info">
+            <text class="coupon-scope">{{item.scopeText}}</text>
+            <text class="coupon-condition">满{{item.minSpend || 0}}元可用</text>
+            <text class="coupon-time">{{item.validTimeText}}</text>
+            <text class="coupon-progress">剩余: {{item.progress}}</text>
+          </view>
+        </view>
+        <view class="coupon-row-bottom">
+          <button class="claim-btn" data-id="{{item.id}}" catchtap="claimCoupon">领取</button>
+        </view>
       </view>
     </view>
   </view>
@@ -46,13 +49,16 @@
         <view class="coupon-type">{{item.typeText}}</view>
       </view>
       <view class="coupon-right">
-        <view class="coupon-name">{{item.name}}</view>
-        <view class="coupon-scope">{{item.scopeText}}</view>
-        <view class="coupon-condition">满{{item.minSpend}}元可用</view>
-        <view class="coupon-time">{{item.startTime}} - {{item.endTime}}</view>
-      </view>
-      <view class="coupon-status">
-        <text class="status-tag {{item.statusClass}}">{{item.statusText}}</text>
+        <view class="coupon-row-top">
+          <view class="coupon-info">
+            <text class="coupon-scope">{{item.scopeText}}</text>
+            <text class="coupon-condition">满{{item.minSpend || 0}}元可用</text>
+            <text class="coupon-time">{{item.validTimeText}}</text>
+          </view>
+          <view class="coupon-status">
+            <text class="status-tag {{item.statusClass}}">{{item.statusText}}</text>
+          </view>
+        </view>
       </view>
     </view>
   </view>

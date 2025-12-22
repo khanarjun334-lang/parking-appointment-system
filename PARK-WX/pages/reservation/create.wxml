@@ -48,7 +48,7 @@
       <view class="coupon-select">
         <block wx:if="{{selectedCoupon}}">
           <text class="coupon-name">{{selectedCoupon.name}}</text>
-          <text class="coupon-value">-{{selectedCoupon.type === 'amount' ? '¥' + selectedCoupon.value : selectedCoupon.value + '折'}}</text>
+          <text class="coupon-value">-{{selectedCoupon.type === 'amount' ? '¥' + selectedCoupon.value : (100 - selectedCoupon.value) / 10 + '折'}}</text>
         </block>
         <text wx:else class="no-coupon">{{applicableCoupons.length > 0 ? '选择优惠券' : '暂无可用优惠券'}}</text>
         <text class="arrow">></text>
@@ -83,8 +83,8 @@
         >
           <view class="option-left">
             <text class="option-name">{{item.name}}</text>
-            <text class="option-value">{{item.type === 'amount' ? '¥' + item.value : item.value + '折'}}</text>
-            <text class="option-condition">满{{item.minSpend}}元可用</text>
+            <text class="option-value">{{item.type === 'amount' ? '¥' + item.value : (100 - item.value) / 10 + '折'}}</text>
+            <text class="option-condition">满{{item.minSpend || 0}}元可用</text>
             <text class="option-reason" wx:if="{{!item.applicable}}">{{item.notApplicableReason}}</text>
           </view>
           <view class="option-right">
