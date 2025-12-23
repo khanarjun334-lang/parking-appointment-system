@@ -105,6 +105,31 @@ page {
   color: #999;
 }
 
+/* Recharge Button Row */
+.recharge-btn-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 30rpx;
+  padding-top: 30rpx;
+  border-top: 1rpx solid #f0f0f0;
+}
+
+.recharge-btn {
+  width: 200rpx;
+  height: 70rpx;
+  line-height: 70rpx;
+  background: linear-gradient(90deg, #007AFF, #0056b3);
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 500;
+  border-radius: 35rpx;
+  text-align: center;
+  box-shadow: 0 6rpx 16rpx rgba(0, 122, 255, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Menu Group */
 .menu-group {
   background: #fff;

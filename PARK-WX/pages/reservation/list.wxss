@@ -38,6 +38,10 @@
   color: #ff4d4f;
   font-weight: bold;
 }
+
+.actual-time {
+  color: #007AFF;
+}
 .empty {
   text-align: center;
   margin-top: 100rpx;

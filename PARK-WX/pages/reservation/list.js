@@ -72,6 +72,18 @@ function parseLocalDateTime(str) {
   return new Date(String(str).replace('T', ' ').replace(/-/g, '/'));
 }
 
+function formatDateTime(str) {
+  if (!str) return '';
+  const date = parseLocalDateTime(str);
+  if (!date) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hour = String(date.getHours()).padStart(2, '0');
+  const minute = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hour}:${minute}`;
+}
+
 Page({
   data: {
     reservations: [],
@@ -157,7 +169,9 @@ Page({
         return Object.assign({}, item, {
           displayStatus,
           canPay,
-          canCancel
+          canCancel,
+          // 格式化实际入场时间
+          formattedActualEntryTime: item.actualEntryTime ? formatDateTime(item.actualEntryTime) : null
         });
       }).filter((item) => {
         const startDt = parseLocalDateTime(item.startTime);

@@ -31,6 +31,18 @@ function parseLocalDateTime(str) {
   return new Date(String(str).replace('T', ' ').replace(/-/g, '/'));
 }
 
+function formatDateTime(str) {
+  if (!str) return '';
+  const date = parseLocalDateTime(str);
+  if (!date) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hour = String(date.getHours()).padStart(2, '0');
+  const minute = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hour}:${minute}`;
+}
+
 Page({
   data: {
     ordersAll: [],
@@ -127,7 +139,16 @@ Page({
 
         return Object.assign({}, item, {
           displayStatus,
-          category
+          category,
+          // 格式化实际入场/出场时间
+          formattedActualEntryTime: item.actualEntryTime ? formatDateTime(item.actualEntryTime) : null,
+          formattedActualExitTime: item.actualExitTime ? formatDateTime(item.actualExitTime) : null,
+          // 格式化退款/补缴金额
+          hasRefund: item.refundAmount && parseFloat(item.refundAmount) > 0,
+          hasSurcharge: item.surchargeAmount && parseFloat(item.surchargeAmount) > 0,
+          formattedRefundAmount: item.refundAmount ? parseFloat(item.refundAmount).toFixed(2) : null,
+          formattedSurchargeAmount: item.surchargeAmount ? parseFloat(item.surchargeAmount).toFixed(2) : null,
+          formattedFinalAmount: item.finalAmount ? parseFloat(item.finalAmount).toFixed(2) : null
         });
       }).filter((item) => item.category !== 'active');
       const withLot = this.applyLotInfo(list);

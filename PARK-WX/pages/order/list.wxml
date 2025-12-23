@@ -38,6 +38,14 @@
           <text class="label">结束时间：</text>
           <text class="val">{{item.endTime}}</text>
         </view>
+        <view class="row" wx:if="{{item.formattedActualEntryTime}}">
+          <text class="label">实际入场：</text>
+          <text class="val actual-time">{{item.formattedActualEntryTime}}</text>
+        </view>
+        <view class="row" wx:if="{{item.formattedActualExitTime}}">
+          <text class="label">实际出场：</text>
+          <text class="val actual-time">{{item.formattedActualExitTime}}</text>
+        </view>
         <view class="row" wx:if="{{item.payAmount}}">
           <text class="label">应付：</text>
           <text class="val price">￥{{item.payAmount}}</text>
@@ -46,7 +54,19 @@
           <text class="label">优惠：</text>
           <text class="val">-￥{{item.discountAmount}}</text>
         </view>
-        <view class="row" wx:if="{{item.totalAmount}}">
+        <view class="row" wx:if="{{item.hasRefund}}">
+          <text class="label">提前离场退款：</text>
+          <text class="val refund-amount">+￥{{item.formattedRefundAmount}}</text>
+        </view>
+        <view class="row" wx:if="{{item.hasSurcharge}}">
+          <text class="label">超时补缴：</text>
+          <text class="val surcharge-amount">￥{{item.formattedSurchargeAmount}}</text>
+        </view>
+        <view class="row" wx:if="{{item.formattedFinalAmount}}">
+          <text class="label">最终结算：</text>
+          <text class="val final-amount">￥{{item.formattedFinalAmount}}</text>
+        </view>
+        <view class="row" wx:elif="{{item.totalAmount}}">
           <text class="label">总金额：</text>
           <text class="val">￥{{item.totalAmount}}</text>
         </view>

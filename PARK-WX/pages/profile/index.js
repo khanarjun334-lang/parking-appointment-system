@@ -1,9 +1,13 @@
 const app = getApp();
+const { request } = require('../../utils/request');
+const { API } = require('../../config/api');
 
 Page({
   data: {
     userInfo: null,
-    isLoggedIn: false
+    isLoggedIn: false,
+    accountBalance: '0.00',
+    couponCount: 0
   },
 
   onLoad() {
@@ -12,6 +16,8 @@ Page({
         userInfo: app.globalData.userInfo,
         isLoggedIn: true
       });
+      this.fetchAccountBalance();
+      this.fetchCouponCount();
     } else {
       // Callback if login is in progress
       app.userInfoReadyCallback = res => {
@@ -19,6 +25,8 @@ Page({
           userInfo: res,
           isLoggedIn: true
         });
+        this.fetchAccountBalance();
+        this.fetchCouponCount();
       };
     }
   },
@@ -30,7 +38,36 @@ Page({
              userInfo: app.globalData.userInfo,
              isLoggedIn: true
          });
+         this.fetchAccountBalance();
+         this.fetchCouponCount();
      }
+  },
+
+  // 获取账户余额
+  fetchAccountBalance() {
+    request(API.ACCOUNT_BALANCE, 'GET').then(res => {
+      if (res.code === 200) {
+        const balance = res.data || 0;
+        this.setData({
+          accountBalance: parseFloat(balance).toFixed(2)
+        });
+      }
+    }).catch(err => {
+      console.error('获取余额失败:', err);
+    });
+  },
+
+  // 获取优惠券数量
+  fetchCouponCount() {
+    request(API.COUPON_MY, 'GET', {}, {}, { status: 'unused' }).then(res => {
+      if (res.code === 200 && res.data) {
+        this.setData({
+          couponCount: res.data.length || 0
+        });
+      }
+    }).catch(err => {
+      console.error('获取优惠券数量失败:', err);
+    });
   },
 
   handleLogin() {
@@ -45,7 +82,9 @@ Page({
     app.globalData.userInfo = null;
     this.setData({
       userInfo: null,
-      isLoggedIn: false
+      isLoggedIn: false,
+      accountBalance: '0.00',
+      couponCount: 0
     });
   },
 
@@ -60,5 +99,15 @@ Page({
 
   navigateToCoupons() {
       wx.navigateTo({ url: '/pages/coupon/list' });
+  },
+
+  // 跳转到充值页面
+  navigateToRecharge() {
+    wx.navigateTo({ url: '/pages/account/recharge' });
+  },
+
+  // 跳转到交易记录页面
+  navigateToTransactions() {
+    wx.navigateTo({ url: '/pages/account/transactions' });
   }
 });

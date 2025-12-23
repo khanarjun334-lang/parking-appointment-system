@@ -68,6 +68,25 @@
   font-weight: bold;
 }
 
+.actual-time {
+  color: #007AFF;
+}
+
+.refund-amount {
+  color: #52c41a;
+  font-weight: bold;
+}
+
+.surcharge-amount {
+  color: #ff4d4f;
+  font-weight: bold;
+}
+
+.final-amount {
+  color: #333;
+  font-weight: bold;
+}
+
 .empty {
   text-align: center;
   margin-top: 100rpx;

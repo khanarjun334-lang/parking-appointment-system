@@ -28,6 +28,11 @@ const API = {
   COUPON_MY_DETAIL: '/user-coupons/my/detail',
   COUPON_APPLICABLE: '/user-coupons/applicable',
   
+  // 账户相关接口
+  ACCOUNT_BALANCE: '/account/balance',
+  ACCOUNT_RECHARGE: '/account/recharge',
+  ACCOUNT_TRANSACTIONS: '/account/transactions',
+  
   UPLOAD: '/files/upload'
 };
 

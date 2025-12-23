@@ -26,6 +26,10 @@
           <text class="label">结束时间：</text>
           <text class="val">{{item.endTime}}</text>
         </view>
+        <view class="row" wx:if="{{item.formattedActualEntryTime}}">
+          <text class="label">实际入场：</text>
+          <text class="val actual-time">{{item.formattedActualEntryTime}}</text>
+        </view>
         <view class="row" wx:if="{{item.payAmount}}">
           <text class="label">应付：</text>
           <text class="val price">￥{{item.payAmount}}</text>

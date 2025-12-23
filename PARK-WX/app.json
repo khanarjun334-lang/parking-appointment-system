@@ -10,7 +10,9 @@
     "pages/route/index",
     "pages/auth/login",
     "pages/auth/register",
-    "pages/coupon/list"
+    "pages/coupon/list",
+    "pages/account/recharge",
+    "pages/account/transactions"
   ],
   "window": {
     "backgroundTextStyle": "light",
