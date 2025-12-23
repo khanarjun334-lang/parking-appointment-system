@@ -49,6 +49,38 @@ public class Reservation extends FullEntity {
      */
     private Long settlementId;
 
+    /**
+     * 实际入场时间
+     * Requirements: 2.2
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime actualEntryTime;
+
+    /**
+     * 实际出场时间
+     * Requirements: 2.2
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime actualExitTime;
+
+    /**
+     * 退款金额（提前离场）
+     * Requirements: 3.1
+     */
+    private BigDecimal refundAmount;
+
+    /**
+     * 补缴金额（超时）
+     * Requirements: 4.1
+     */
+    private BigDecimal surchargeAmount;
+
+    /**
+     * 最终结算金额
+     * Requirements: 2.2, 3.1, 4.1
+     */
+    private BigDecimal finalAmount;
+
     @Version
     private Integer version;
 }

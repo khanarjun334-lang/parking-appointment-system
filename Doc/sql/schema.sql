@@ -202,32 +202,71 @@ CREATE TABLE IF NOT EXISTS user_coupons (
 -- ==========================================
 
 CREATE TABLE IF NOT EXISTS reservations (
+  -- 基础信息
   id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   order_no VARCHAR(64) NOT NULL UNIQUE COMMENT '订单号',
-  user_id BIGINT UNSIGNED NOT NULL,
-  lot_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL COMMENT '用户ID',
+  lot_id BIGINT UNSIGNED NOT NULL COMMENT '停车场ID',
   space_id BIGINT UNSIGNED COMMENT '指定车位ID(可选)',
-  vehicle_plate VARCHAR(16) NOT NULL COMMENT '预约车牌号',
+  vehicle_plate VARCHAR(20) NOT NULL COMMENT '预约车牌号',
+  -- 预约时间信息
   start_time DATETIME NOT NULL COMMENT '预约开始时间',
   end_time DATETIME NOT NULL COMMENT '预约结束时间',
+  -- 实际出入场时间（核销相关）
+  actual_entry_time DATETIME NULL COMMENT '实际入场时间',
+  actual_exit_time DATETIME NULL COMMENT '实际出场时间',
+  -- 订单状态
   status ENUM('PENDING','PAID','active','completed','cancelled','timeout') NOT NULL DEFAULT 'PENDING' COMMENT '状态',
+  cancel_reason VARCHAR(255) COMMENT '取消原因',
+  -- 金额信息
   total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '订单总金额',
   discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '优惠金额',
   pay_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '实付金额',
+  refund_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '退款金额（提前离场）',
+  surcharge_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '补缴金额（超时）',
+  final_amount DECIMAL(10,2) NULL COMMENT '最终结算金额',
+  -- 支付信息
   pay_channel ENUM('wechat','alipay','balance') COMMENT '支付渠道',
   pay_time DATETIME COMMENT '支付时间',
-  cancel_reason VARCHAR(255) COMMENT '取消原因',
+  -- 分账信息
   settled TINYINT NOT NULL DEFAULT 0 COMMENT '是否已分账：0-未分账，1-已分账',
   settlement_id BIGINT UNSIGNED COMMENT '关联分账记录ID',
+  -- 系统字段
   version INT NOT NULL DEFAULT 0 COMMENT '乐观锁',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  -- 索引
   KEY idx_resv_user (user_id),
   KEY idx_resv_lot_time (lot_id, start_time),
   KEY idx_resv_space (space_id),
+  KEY idx_resv_actual_entry (actual_entry_time),
+  KEY idx_resv_actual_exit (actual_exit_time),
   KEY idx_settled (settled),
   KEY idx_settlement_id (settlement_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='预约订单表';
+
+
+-- ==========================================
+-- 用户交易记录表
+-- ==========================================
+
+CREATE TABLE IF NOT EXISTS user_transactions (
+    id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL COMMENT '用户ID',
+    trans_type ENUM('recharge', 'payment', 'refund', 'surcharge') NOT NULL COMMENT '交易类型: 充值/支付/退款/补缴',
+    amount DECIMAL(10,2) NOT NULL COMMENT '交易金额',
+    balance_before DECIMAL(10,2) NOT NULL COMMENT '交易前余额',
+    balance_after DECIMAL(10,2) NOT NULL COMMENT '交易后余额',
+    order_no VARCHAR(64) NULL COMMENT '关联订单号（可选）',
+    channel VARCHAR(32) NULL COMMENT '支付渠道（充值时）',
+    transaction_id VARCHAR(128) NULL COMMENT '外部交易号',
+    remark VARCHAR(255) NULL COMMENT '备注',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_user_trans (user_id, trans_type),
+    KEY idx_order_no (order_no),
+    KEY idx_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户交易记录表';
+
 
 -- 用于解决高并发下的车位时段冲突
 CREATE TABLE IF NOT EXISTS reservation_slots (

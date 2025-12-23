@@ -38,7 +38,15 @@ public enum ResultCode {
     SETTLEMENT_NOT_FOUND(5001, "分账记录不存在"),
     SETTLEMENT_ALREADY_COMPLETED(5002, "分账已完成"),
     OPERATOR_ACCOUNT_NOT_FOUND(5003, "运营商账户不存在"),
-    INSUFFICIENT_PLATFORM_BALANCE(5004, "平台账户余额不足");
+    INSUFFICIENT_PLATFORM_BALANCE(5004, "平台账户余额不足"),
+    
+    // 核销错误码 6000~6999
+    ORDER_NOT_FOUND(6001, "订单不存在"),
+    INVALID_STATUS_FOR_ENTRY(6002, "订单状态不允许入场核销"),
+    INVALID_STATUS_FOR_EXIT(6003, "订单状态不允许出场核销"),
+    INSUFFICIENT_BALANCE(6004, "余额不足"),
+    VERIFICATION_UNAUTHORIZED(6005, "无权限执行核销"),
+    RECHARGE_FAILED(6006, "充值失败");
 
     private final int code;
     private final String message;
