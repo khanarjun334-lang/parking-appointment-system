@@ -63,11 +63,14 @@
             ¥{{ scope.row.minSpend }}
           </template>
         </el-table-column>
-        <el-table-column prop="scope" label="作用域" width="100">
+        <el-table-column prop="scope" label="作用域" width="140">
           <template #default="scope">
             <el-tag :type="scope.row.scope === 'platform' ? 'primary' : 'info'">
               {{ scope.row.scope === 'platform' ? '平台级' : '运营商级' }}
             </el-tag>
+            <div v-if="scope.row.scope === 'operator' && scope.row.operatorId" class="text-xs text-gray-400">
+              {{ operators.find(o => o.id === scope.row.operatorId)?.name || `#${scope.row.operatorId}` }}
+            </div>
           </template>
         </el-table-column>
         <el-table-column label="领取进度" width="120">
@@ -128,6 +131,18 @@
           <el-input-number v-model="form.minSpend" :precision="2" />
           <span class="ml-2 text-gray-500">元</span>
         </el-form-item>
+        <el-form-item label="作用域" required>
+          <el-select v-model="form.scope" :disabled="isOperator" style="width: 100%">
+            <el-option label="平台级（全平台通用）" value="platform" />
+            <el-option label="运营商级（指定停车场）" value="operator" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="绑定运营商" v-if="form.scope === 'operator'" required>
+          <el-select v-model="form.operatorId" placeholder="选择运营商" :disabled="isOperator" style="width: 100%">
+            <el-option v-for="op in operators" :key="op.id" :label="op.name" :value="op.id" />
+          </el-select>
+          <div class="text-xs text-gray-400 mt-1">运营商级优惠券仅在该运营商的停车场可用</div>
+        </el-form-item>
         <el-form-item label="开始时间" required>
           <el-date-picker v-model="form.startTime" type="datetime" format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" />
         </el-form-item>
@@ -137,6 +152,10 @@
         <el-form-item label="发放总量">
           <el-input-number v-model="form.totalCount" :min="-1" />
           <span class="ml-2 text-gray-500">-1表示无限量</span>
+        </el-form-item>
+        <el-form-item label="已领取数量">
+          <el-input-number v-model="form.claimedCount" :min="0" />
+          <span class="ml-2 text-gray-500">可手动调整领取进度</span>
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
@@ -151,13 +170,18 @@
   </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { getCouponsPage, createCoupon, updateCoupon, deleteCoupon } from '@/api/marketing'
-import type { Coupon } from '@/types'
+import { getOperatorsList } from '@/api/system'
+import { getParkingLotsPage } from '@/api/parking'
+import type { Coupon, Operator, ParkingLot } from '@/types'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useUserStore } from '@/stores/user'
 
+const userStore = useUserStore()
+const isOperator = computed(() => userStore.hasRole('operator'))
 const loading = ref(false)
 const tableData = ref<Coupon[]>([])
 const currentPage = ref(1)
@@ -166,6 +190,8 @@ const total = ref(0)
 const selectedRows = ref<Coupon[]>([])
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const searchForm = ref<{ name?: string; type?: string; status?: number; scope?: string }>({})
+const operators = ref<Operator[]>([])
+const parkingLots = ref<ParkingLot[]>([])
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -211,7 +237,13 @@ const onSelectionChange = (rows: Coupon[]) => {
 
 const handleCreate = () => {
   isEdit.value = false
-  form.value = { type: 'amount', status: 1 }
+  // 运营商只能创建运营商级优惠券
+  form.value = { 
+    type: 'amount', 
+    status: 1, 
+    scope: isOperator.value ? 'operator' : 'platform',
+    claimedCount: 0
+  }
   dialogVisible.value = true
 }
 
@@ -278,13 +310,16 @@ const handleExport = () => {
   const data = tableData.value.map((x) => ({
     ID: x.id,
     名称: x.name,
-    类型: x.type,
+    类型: x.type === 'amount' ? '满减' : '折扣',
     面额折扣: x.value,
     最低消费: x.minSpend,
+    作用域: x.scope === 'platform' ? '平台级' : '运营商级',
+    运营商ID: x.operatorId || '',
     开始时间: x.startTime,
     结束时间: x.endTime,
     发放总量: x.totalCount,
-    状态: x.status
+    已领取: x.claimedCount || 0,
+    状态: x.status === 1 ? '启用' : '停用'
   }))
   const ws = XLSX.utils.json_to_sheet(data)
   const wb = XLSX.utils.book_new()
@@ -309,21 +344,26 @@ const onFileChange = async (e: Event) => {
       return
     }
     const ws = wb.Sheets[sheetName]
-    const list = XLSX.utils.sheet_to_json(ws || {}) as Array<Partial<Coupon>>
+    const list = XLSX.utils.sheet_to_json(ws || {}) as Array<any>
     if (list.length === 0) {
       ElMessage.warning('文件中没有数据')
       return
     }
     for (const item of list) {
+      const typeVal = item['类型'] || item.type
+      const scopeVal = item['作用域'] || item.scope
       const payload: Partial<Coupon> = {
-        name: item.name || '',
-        type: (item.type as any) || 'amount',
-        value: typeof item.value === 'number' ? item.value : Number(item.value || 0),
-        minSpend: typeof item.minSpend === 'number' ? item.minSpend : Number(item.minSpend || 0),
-        startTime: (item.startTime as any) || '',
-        endTime: (item.endTime as any) || '',
-        totalCount: typeof item.totalCount === 'number' ? item.totalCount : Number(item.totalCount || 0),
-        status: typeof item.status === 'number' ? item.status : 1
+        name: item['名称'] || item.name || '',
+        type: (typeVal === '折扣' || typeVal === 'percent') ? 'percent' : 'amount',
+        value: typeof item['面额折扣'] === 'number' ? item['面额折扣'] : Number(item.value || 0),
+        minSpend: typeof item['最低消费'] === 'number' ? item['最低消费'] : Number(item.minSpend || 0),
+        scope: (scopeVal === '运营商级' || scopeVal === 'operator') ? 'operator' : 'platform',
+        operatorId: item['运营商ID'] || item.operatorId || undefined,
+        startTime: item['开始时间'] || item.startTime || '',
+        endTime: item['结束时间'] || item.endTime || '',
+        totalCount: typeof item['发放总量'] === 'number' ? item['发放总量'] : Number(item.totalCount || 0),
+        claimedCount: typeof item['已领取'] === 'number' ? item['已领取'] : Number(item.claimedCount || 0),
+        status: (item['状态'] === '启用' || item.status === 1) ? 1 : 0
       }
       try {
         await createCoupon(payload)
@@ -338,5 +378,38 @@ const onFileChange = async (e: Event) => {
   }
 }
 
-onMounted(loadData)
+const loadOperators = async () => {
+  try {
+    const res = await getOperatorsList()
+    if (res.code === 200) {
+      operators.value = res.data
+    }
+  } catch (e) {}
+}
+
+const loadParkingLots = async (operatorId?: number) => {
+  try {
+    const res = await getParkingLotsPage({ current: 1, size: 200 })
+    if (res.code === 200) {
+      let lots = res.data.records
+      if (operatorId) {
+        lots = lots.filter(l => l.operatorId === operatorId)
+      }
+      parkingLots.value = lots
+    }
+  } catch (e) {}
+}
+
+// 监听scope变化，重置operatorId
+watch(() => form.value.scope, (newScope) => {
+  if (newScope === 'platform') {
+    form.value.operatorId = undefined
+  }
+})
+
+onMounted(async () => {
+  await loadOperators()
+  await loadParkingLots()
+  await loadData()
+})
 </script>
