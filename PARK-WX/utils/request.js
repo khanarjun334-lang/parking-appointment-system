@@ -35,7 +35,12 @@ const request = (url, method = 'GET', data = {}, header = {}, params = {}) => {
             resolve(res.data);
           } else {
             if (res.data.code === 401) {
+              // Token失效，静默处理，清除登录状态
               wx.removeStorageSync('token');
+              wx.removeStorageSync('userInfo');
+              // 不显示错误提示，直接reject
+              reject(res.data);
+              return;
             }
             wx.showToast({
               title: res.data.message || '出错了',
@@ -43,6 +48,11 @@ const request = (url, method = 'GET', data = {}, header = {}, params = {}) => {
             });
             reject(res.data);
           }
+        } else if (res.statusCode === 401) {
+          // HTTP 401 状态码，Token失效
+          wx.removeStorageSync('token');
+          wx.removeStorageSync('userInfo');
+          reject({ code: 401, message: '登录已过期' });
         } else {
           wx.showToast({
             title: '网络错误 ' + res.statusCode,

@@ -36,10 +36,11 @@
         </view>
       </view>
 
-      <view class="actions" wx:if="{{item.canPay || item.canCancel || item.status === 'PAID'}}">
+      <view class="actions" wx:if="{{item.canPay || item.canCancel || item.status === 'PAID' || item.status === 'active'}}">
         <button class="btn btn-ghost" size="mini" data-lotid="{{item.lotId}}" data-status="{{item.status}}" catchtap="handleOrderTap">导航</button>
         <button class="btn btn-primary" size="mini" wx:if="{{item.canPay}}" data-orderno="{{item.orderNo}}" data-payamount="{{item.payAmount}}" catchtap="handlePay">去支付</button>
-        <button class="btn btn-primary" size="mini" wx:if="{{item.status === 'PAID'}}" data-orderno="{{item.orderNo}}" catchtap="handleShowQr">二维码</button>
+        <button class="btn btn-primary" size="mini" wx:if="{{item.status === 'PAID'}}" data-orderno="{{item.orderNo}}" data-type="entry" catchtap="handleShowQr">入场码</button>
+        <button class="btn btn-primary" size="mini" wx:if="{{item.status === 'active'}}" data-orderno="{{item.orderNo}}" data-type="exit" catchtap="handleShowQr">出场码</button>
         <button class="btn btn-ghost" size="mini" wx:if="{{item.canCancel}}" data-orderno="{{item.orderNo}}" catchtap="handleCancel">取消预约</button>
       </view>
     </view>
@@ -50,9 +51,16 @@
 
   <view class="qr-mask" wx:if="{{qrVisible}}" catchtap="hideQr">
     <view class="qr-panel" catchtap="noop">
+      <view class="qr-title">{{qrTitle || '二维码'}}</view>
       <image class="qr-img" src="{{qrImageSrc}}" mode="aspectFit"></image>
       <view class="qr-content">
         <text selectable="true">{{qrContent}}</text>
+      </view>
+      <view class="qr-tip" wx:if="{{qrType === 'exit'}}">
+        <text>请在出场闸机处扫描此二维码完成出场</text>
+      </view>
+      <view class="qr-tip" wx:if="{{qrType === 'entry'}}">
+        <text>请在入场闸机处扫描此二维码完成入场</text>
       </view>
       <view class="qr-actions">
         <button class="btn btn-ghost" size="mini" catchtap="copyQrContent">复制核销码</button>

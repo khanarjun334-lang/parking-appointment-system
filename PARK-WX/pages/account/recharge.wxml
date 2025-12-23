@@ -1,0 +1,64 @@
+<view class="container">
+  <!-- 当前余额 -->
+  <view class="balance-card">
+    <text class="balance-label">当前余额</text>
+    <view class="balance-value">
+      <text class="currency">￥</text>
+      <text class="amount">{{balance}}</text>
+    </view>
+  </view>
+
+  <!-- 充值金额选择 -->
+  <view class="amount-section">
+    <text class="section-title">选择充值金额</text>
+    <view class="amount-grid">
+      <view 
+        wx:for="{{amountOptions}}" 
+        wx:key="value"
+        class="amount-item {{selectedAmount === item.value ? 'selected' : ''}}"
+        bindtap="selectAmount"
+        data-amount="{{item.value}}"
+      >
+        <text class="amount-text">{{item.label}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 自定义金额 -->
+  <view class="custom-section">
+    <text class="section-title">自定义金额</text>
+    <view class="custom-input-wrapper">
+      <text class="input-prefix">￥</text>
+      <input 
+        class="custom-input" 
+        type="digit" 
+        placeholder="请输入充值金额"
+        value="{{customAmount}}"
+        bindinput="onCustomAmountInput"
+      />
+    </view>
+    <text class="input-hint">充值金额范围：1-10000元</text>
+  </view>
+
+  <!-- 充值按钮 -->
+  <view class="action-section">
+    <button 
+      class="recharge-btn {{isLoading ? 'disabled' : ''}}" 
+      bindtap="handleRecharge"
+      disabled="{{isLoading}}"
+    >
+      {{isLoading ? '处理中...' : '立即充值'}}
+    </button>
+  </view>
+
+  <!-- 充值说明 -->
+  <view class="tips-section">
+    <text class="tips-title">充值说明</text>
+    <view class="tips-list">
+      <text class="tips-item">1. 充值金额将实时到账</text>
+      <text class="tips-item">2. 余额可用于支付停车费用和超时补缴</text>
+      <text class="tips-item">3. 提前离场时，未使用时段费用将退回余额</text>
+      <text class="tips-item">4. 如有问题请联系客服</text>
+    </view>
+  </view>
+</view>

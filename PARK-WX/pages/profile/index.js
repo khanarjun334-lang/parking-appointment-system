@@ -53,6 +53,11 @@ Page({
         });
       }
     }).catch(err => {
+      // Token失效时静默处理，重置登录状态
+      if (err && err.code === 401) {
+        this.handleTokenExpired();
+        return;
+      }
       console.error('获取余额失败:', err);
     });
   },
@@ -66,7 +71,25 @@ Page({
         });
       }
     }).catch(err => {
+      // Token失效时静默处理
+      if (err && err.code === 401) {
+        return;
+      }
       console.error('获取优惠券数量失败:', err);
+    });
+  },
+
+  // Token过期处理
+  handleTokenExpired() {
+    wx.removeStorageSync('token');
+    wx.removeStorageSync('userInfo');
+    app.globalData.isLoggedIn = false;
+    app.globalData.userInfo = null;
+    this.setData({
+      userInfo: null,
+      isLoggedIn: false,
+      accountBalance: '0.00',
+      couponCount: 0
     });
   },
 

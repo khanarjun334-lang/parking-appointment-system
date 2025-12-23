@@ -92,7 +92,9 @@ Page({
     qrVisible: false,
     qrImageSrc: '',
     qrOrderNo: '',
-    qrContent: ''
+    qrContent: '',
+    qrTitle: '',
+    qrType: ''
   },
 
   onShow() {
@@ -442,8 +444,14 @@ Page({
 
   handleShowQr(e) {
     const orderNo = e.currentTarget.dataset.orderno;
+    const qrType = e.currentTarget.dataset.type || 'entry'; // entry=入场, exit=出场
     if (!orderNo) return;
     wx.showLoading({ title: '生成二维码...' });
+    
+    // 入场和出场使用相同的二维码内容，只是显示不同的标题和提示
+    const qrContentPrefix = 'parking:reservation:';
+    const qrTitle = qrType === 'exit' ? '出场二维码' : '入场二维码';
+    
     get(`${API.RESERVATION_DETAIL}/${orderNo}/qrcode`).then((res) => {
       wx.hideLoading();
       const raw = (res && res.data != null) ? String(res.data) : '';
@@ -455,7 +463,7 @@ Page({
 
       const commaIndex = trimmed.indexOf(',');
       const base64 = trimmed.startsWith('data:image') && commaIndex >= 0 ? trimmed.slice(commaIndex + 1) : trimmed;
-      const filePath = `${wx.env.USER_DATA_PATH}/reservation_qr_${orderNo}.png`;
+      const filePath = `${wx.env.USER_DATA_PATH}/reservation_qr_${orderNo}_${qrType}.png`;
       const fs = wx.getFileSystemManager();
       fs.writeFile({
         filePath,
@@ -466,7 +474,9 @@ Page({
             qrVisible: true,
             qrImageSrc: filePath,
             qrOrderNo: orderNo,
-            qrContent: QR_PREFIX + orderNo
+            qrContent: qrContentPrefix + orderNo,
+            qrTitle: qrTitle,
+            qrType: qrType
           });
         },
         fail: () => {
@@ -475,7 +485,9 @@ Page({
             qrVisible: true,
             qrImageSrc: fallbackSrc,
             qrOrderNo: orderNo,
-            qrContent: QR_PREFIX + orderNo
+            qrContent: qrContentPrefix + orderNo,
+            qrTitle: qrTitle,
+            qrType: qrType
           });
         }
       });
@@ -500,7 +512,9 @@ Page({
       qrVisible: false,
       qrImageSrc: '',
       qrOrderNo: '',
-      qrContent: ''
+      qrContent: '',
+      qrTitle: '',
+      qrType: ''
     });
   },
 

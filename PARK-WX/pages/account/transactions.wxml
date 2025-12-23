@@ -1,0 +1,58 @@
+<view class="container">
+  <!-- 类型筛选 -->
+  <view class="filter-bar">
+    <view 
+      wx:for="{{typeOptions}}" 
+      wx:key="value"
+      class="filter-item {{currentType === item.value ? 'active' : ''}}"
+      bindtap="onTypeChange"
+      data-type="{{item.value}}"
+    >
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+
+  <!-- 交易记录列表 -->
+  <view class="transaction-list">
+    <block wx:if="{{transactions.length > 0}}">
+      <view 
+        wx:for="{{transactions}}" 
+        wx:key="id"
+        class="transaction-item"
+      >
+        <view class="item-left">
+          <text class="type-icon">{{item.typeIcon}}</text>
+          <view class="item-info">
+            <text class="type-label">{{item.typeLabel}}</text>
+            <text class="item-time">{{item.formattedTime}}</text>
+            <text wx:if="{{item.orderNo}}" class="order-no">订单: {{item.orderNo}}</text>
+            <text wx:if="{{item.remark}}" class="item-remark">{{item.remark}}</text>
+          </view>
+        </view>
+        <view class="item-right">
+          <text class="item-amount" style="color: {{item.amountColor}}">
+            {{item.amountPrefix}}￥{{item.formattedAmount}}
+          </text>
+          <text class="balance-after">余额: ￥{{item.formattedBalanceAfter}}</text>
+        </view>
+      </view>
+    </block>
+
+    <!-- 空状态 -->
+    <view wx:if="{{transactions.length === 0 && !isLoading}}" class="empty-state">
+      <text class="empty-icon">📝</text>
+      <text class="empty-text">暂无交易记录</text>
+      <button class="recharge-btn" bindtap="navigateToRecharge">去充值</button>
+    </view>
+
+    <!-- 加载状态 -->
+    <view wx:if="{{isLoading}}" class="loading-state">
+      <text class="loading-text">加载中...</text>
+    </view>
+
+    <!-- 没有更多 -->
+    <view wx:if="{{!hasMore && transactions.length > 0}}" class="no-more">
+      <text>没有更多记录了</text>
+    </view>
+  </view>
+</view>
