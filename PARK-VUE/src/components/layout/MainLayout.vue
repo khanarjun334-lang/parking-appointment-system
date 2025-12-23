@@ -33,9 +33,9 @@
             <el-icon><List /></el-icon>
             <span>订单管理</span>
           </el-menu-item>
-          <el-menu-item index="/qrcode/verify">
-            <el-icon><List /></el-icon>
-            <span>二维码核销</span>
+          <el-menu-item index="/verification">
+            <el-icon><Checked /></el-icon>
+            <span>停车核销</span>
           </el-menu-item>
           <el-menu-item v-if="!isOperator" index="/users">
             <el-icon><User /></el-icon>
@@ -54,6 +54,7 @@
               <el-icon><Wallet /></el-icon>
               <span>财务管理</span>
             </template>
+            <el-menu-item v-if="!isOperator" index="/finance/accounts">账户管理</el-menu-item>
             <el-menu-item index="/finance/settlements">分账记录</el-menu-item>
           </el-sub-menu>
           <el-sub-menu v-if="!isOperator" index="/system">
@@ -61,9 +62,9 @@
               <el-icon><Setting /></el-icon>
               <span>系统设置</span>
             </template>
-            <el-menu-item index="/system/permissions">权限管理</el-menu-item>
+            <el-menu-item index="/system/operators">运营商管理</el-menu-item>
             <el-menu-item index="/system/roles">角色权限</el-menu-item>
-            <el-menu-item index="/system/operators">运营商</el-menu-item>
+            <el-menu-item index="/system/permissions">权限管理</el-menu-item>
             <el-menu-item index="/system/audit">审计日志</el-menu-item>
           </el-sub-menu>
         </el-menu>
@@ -106,7 +107,7 @@
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { Odometer, Location, List, User, Present, Setting, ArrowDown, Wallet } from '@element-plus/icons-vue'
+import { Odometer, Location, List, User, Present, Setting, ArrowDown, Wallet, Checked } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()

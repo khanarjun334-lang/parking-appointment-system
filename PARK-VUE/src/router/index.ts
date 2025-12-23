@@ -78,6 +78,12 @@ const router = createRouter({
           meta: { roles: ['admin', 'operator'] }
         },
         {
+          path: 'verification',
+          name: 'verification',
+          component: () => import('@/views/verification/VerificationView.vue'),
+          meta: { roles: ['admin', 'operator'] }
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/user/UserListView.vue'),
@@ -105,8 +111,14 @@ const router = createRouter({
         {
           path: 'finance',
           name: 'finance',
-          redirect: '/finance/settlements',
+          redirect: '/finance/accounts',
           children: [
+            {
+              path: 'accounts',
+              name: 'finance-accounts',
+              component: () => import('@/views/finance/AccountManageView.vue'),
+              meta: { roles: ['admin'] }
+            },
             {
               path: 'settlements',
               name: 'finance-settlements',
