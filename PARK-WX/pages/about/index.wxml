@@ -1,0 +1,44 @@
+<view class="about-container">
+  <!-- Logo和系统名称 -->
+  <view class="header">
+    <image class="logo" src="/assets/logo.png" mode="aspectFit"></image>
+    <text class="system-name">{{systemInfo.name}}</text>
+    <text class="version">版本 {{systemInfo.version}}</text>
+  </view>
+
+  <!-- 系统描述 -->
+  <view class="section description-section">
+    <text class="description">{{systemInfo.description}}</text>
+  </view>
+
+  <!-- 功能介绍 -->
+  <view class="section features-section">
+    <text class="section-title">主要功能</text>
+    <view class="features-list">
+      <view class="feature-item" wx:for="{{systemInfo.features}}" wx:key="text">
+        <text class="feature-icon">{{item.icon}}</text>
+        <text class="feature-text">{{item.text}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 联系方式 -->
+  <view class="section contact-section">
+    <text class="section-title">联系我们</text>
+    <view class="contact-item" bindtap="callPhone">
+      <text class="contact-label">客服电话</text>
+      <text class="contact-value">{{systemInfo.contact.phone}}</text>
+      <text class="contact-action">拨打</text>
+    </view>
+    <view class="contact-item" bindtap="copyEmail">
+      <text class="contact-label">客服邮箱</text>
+      <text class="contact-value">{{systemInfo.contact.email}}</text>
+      <text class="contact-action">复制</text>
+    </view>
+  </view>
+
+  <!-- 版权声明 -->
+  <view class="footer">
+    <text class="copyright">{{systemInfo.copyright}}</text>
+  </view>
+</view>
