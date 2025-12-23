@@ -180,12 +180,6 @@ const router = createRouter({
               name: 'system-operators',
               component: () => import('@/views/system/OperatorListView.vue'),
               meta: { roles: ['admin'] }
-            },
-            {
-              path: 'audit',
-              name: 'system-audit',
-              component: () => import('@/views/system/AuditLogView.vue'),
-              meta: { roles: ['admin'] }
             }
           ]
         }

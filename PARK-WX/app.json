@@ -12,7 +12,8 @@
     "pages/auth/register",
     "pages/coupon/list",
     "pages/account/recharge",
-    "pages/account/transactions"
+    "pages/account/transactions",
+    "pages/about/index"
   ],
   "window": {
     "backgroundTextStyle": "light",

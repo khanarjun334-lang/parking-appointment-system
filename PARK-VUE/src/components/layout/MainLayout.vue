@@ -65,7 +65,6 @@
             <el-menu-item index="/system/operators">运营商管理</el-menu-item>
             <el-menu-item index="/system/roles">角色权限</el-menu-item>
             <el-menu-item index="/system/permissions">权限管理</el-menu-item>
-            <el-menu-item index="/system/audit">审计日志</el-menu-item>
           </el-sub-menu>
         </el-menu>
       </el-aside>

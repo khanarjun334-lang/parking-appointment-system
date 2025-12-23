@@ -111,11 +111,6 @@ Page({
     });
   },
 
-  navigateToVehicles() {
-    // wx.navigateTo({ url: '/pages/vehicles/index' });
-    wx.showToast({ title: '功能开发中，敬请期待', icon: 'none' });
-  },
-  
   navigateToReservations() {
     wx.switchTab({ url: '/pages/reservation/list' });
   },
@@ -132,5 +127,10 @@ Page({
   // 跳转到交易记录页面
   navigateToTransactions() {
     wx.navigateTo({ url: '/pages/account/transactions' });
+  },
+
+  // 跳转到关于页面
+  navigateToAbout() {
+    wx.navigateTo({ url: '/pages/about/index' });
   }
 });

@@ -179,6 +179,32 @@ ParkAppointSys/
 - Redis 6.0+
 - RabbitMQ 3.8+（可选）
 
+### 数据库初始化
+
+SQL 文件位于 `../PARK-VUE/doc/sql/` 目录：
+
+```bash
+# 1. 创建数据库并建表
+mysql -u root -p < ../PARK-VUE/doc/sql/schema.sql
+
+# 2. 初始化角色、权限、测试数据
+mysql -u root -p < ../PARK-VUE/doc/sql/init-data.sql
+```
+
+**SQL 文件说明：**
+| 文件 | 说明 |
+|------|------|
+| schema.sql | 数据库建表脚本（仅表结构） |
+| init-data.sql | 数据初始化脚本（角色、权限、测试用户、示例数据） |
+
+**默认测试账号：**
+| 用户名 | 密码 | 角色 | 说明 |
+|--------|------|------|------|
+| admin | admin123 | admin | 超级管理员 |
+| wanda_admin | admin123 | operator | 万达运营管理员 |
+| heju_admin | admin123 | operator | 和居运营管理员 |
+| driver1 | admin123 | user | 测试用户 |
+
 ### 配置文件
 
 修改 `src/main/resources/application.yaml`：
@@ -232,10 +258,11 @@ java -jar target/ParkAppointSys-0.0.1-SNAPSHOT.jar
 
 ## 注意事项
 
-1. **数据库初始化**：首次启动会自动创建表结构
+1. **数据库初始化**：首次部署需手动执行 SQL 脚本（schema.sql + init-data.sql）
 2. **Redis 依赖**：Sa-Token 使用 Redis 存储 Session
 3. **支付配置**：支付宝沙箱环境需配置商户信息
-4. **跨域配置**：已在 WebMvcConfig 中配置 CORS
+4. **跨域配置**：已在 SwaggerConfig 中配置 CORS
+5. **API 文档**：访问 `http://localhost:8080/api/swagger-ui/index.html`
 
 ## 相关项目
 
