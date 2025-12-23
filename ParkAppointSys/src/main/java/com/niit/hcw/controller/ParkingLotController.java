@@ -48,11 +48,28 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
     @Autowired
     private ParkingSpaceMapper parkingSpaceMapper;
 
-    private Integer computeAvailableSpaces(Long lotId) {
+    /**
+     * 计算可用车位数（通过车位表）
+     * 仅在需要自动计算时使用
+     */
+    private Integer calculateAvailableSpacesFromParkingSpace(Long lotId) {
         Long c = parkingSpaceMapper.selectCount(new LambdaQueryWrapper<ParkingSpace>()
                 .eq(ParkingSpace::getLotId, lotId)
                 .eq(ParkingSpace::getStatus, "available"));
         return c == null ? 0 : c.intValue();
+    }
+    
+    /**
+     * 获取可用车位数
+     * 优先使用数据库中手动设置的值，如果为null则通过车位表计算
+     */
+    private Integer getAvailableSpaces(ParkingLot lot) {
+        // 如果数据库中已有值（包括0），直接返回
+        if (lot.getAvailableSpaces() != null) {
+            return lot.getAvailableSpaces();
+        }
+        // 否则通过车位表计算
+        return calculateAvailableSpacesFromParkingSpace(lot.getId());
     }
     @Override
     @PostMapping
@@ -124,7 +141,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
                 if (lots != null) {
                     for (ParkingLot lot : lots) {
                         if (lot != null && lot.getId() != null) {
-                            lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+                            lot.setAvailableSpaces(getAvailableSpaces(lot));
                         }
                     }
                 }
@@ -137,7 +154,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
         if (lots != null) {
             for (ParkingLot lot : lots) {
                 if (lot != null && lot.getId() != null) {
-                    lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+                    lot.setAvailableSpaces(getAvailableSpaces(lot));
                 }
             }
         }
@@ -169,7 +186,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
                 throw new com.niit.hcw.exception.BusinessException(com.niit.hcw.common.ResultCode.FORBIDDEN, "禁止访问其它运营商停车场");
             }
         }
-        lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+        lot.setAvailableSpaces(getAvailableSpaces(lot));
         return com.niit.hcw.common.Result.success(lot);
     }
     @Override
@@ -237,7 +254,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
         if (page != null && page.getRecords() != null) {
             for (ParkingLot lot : page.getRecords()) {
                 if (lot != null && lot.getId() != null) {
-                    lot.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+                    lot.setAvailableSpaces(getAvailableSpaces(lot));
                 }
             }
         }
@@ -273,7 +290,7 @@ public class ParkingLotController extends BaseController<ParkingLotService, Park
                 dto.setAddress(lot.getAddress());
                 dto.setLongitude(lot.getLongitude());
                 dto.setLatitude(lot.getLatitude());
-                dto.setAvailableSpaces(computeAvailableSpaces(lot.getId()));
+                dto.setAvailableSpaces(getAvailableSpaces(lot));
                 dto.setTotalSpaces(lot.getTotalSpaces());
                 dto.setRating(lot.getRating());
                 dto.setReviewCount(lot.getReviewCount());
