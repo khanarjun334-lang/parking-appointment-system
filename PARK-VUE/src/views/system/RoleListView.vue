@@ -31,12 +31,14 @@
         <el-table-column prop="code" label="角色编码" />
         <el-table-column prop="name" label="角色名称" />
         <el-table-column prop="description" label="描述" />
-        <el-table-column label="权限组">
+        <el-table-column label="权限组" width="300">
           <template #default="scope">
             <template v-if="Array.isArray(scope.row.permissionGroups) && scope.row.permissionGroups.length > 0">
-              <el-tag v-for="g in scope.row.permissionGroups" :key="g" class="mr-1">
-                {{ g }}
-              </el-tag>
+              <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                <el-tag v-for="g in scope.row.permissionGroups" :key="g" size="small" class="!m-0">
+                  {{ g }}
+                </el-tag>
+              </div>
             </template>
             <template v-else>—</template>
           </template>
@@ -89,7 +91,7 @@
         <el-button type="primary" @click="handleSubmit">确定</el-button>
       </template>
     </el-dialog>
-    <el-dialog v-model="permDialogVisible" title="分配权限" width="600px">
+    <el-dialog v-model="permDialogVisible" title="分配权限" width="800px">
       <div class="mb-2 text-gray-500">选择该角色可用的权限</div>
       <el-transfer
         v-model="selectedPermissionIds"
@@ -319,3 +321,21 @@ const submitPermAssign = async () => {
 
 onMounted(loadData)
 </script>
+
+<style scoped>
+/* 权限分配穿梭框样式优化 */
+:deep(.el-transfer-panel) {
+  width: 280px;
+}
+
+:deep(.el-transfer-panel__list) {
+  height: 350px;
+}
+
+:deep(.el-transfer-panel__item) {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.4;
+  padding: 8px 15px;
+}
+</style>
