@@ -35,6 +35,10 @@
         <el-form-item label="总车位" prop="totalSpaces">
           <el-input-number v-model="form.totalSpaces" :min="0" />
         </el-form-item>
+        <el-form-item label="可用车位" prop="availableSpaces">
+          <el-input-number v-model="form.availableSpaces" :min="0" :max="form.totalSpaces" />
+          <span class="ml-2 text-gray-500">可手动调整释放车位</span>
+        </el-form-item>
         <el-form-item label="营业时间" prop="bizHours">
           <el-input v-model="form.bizHours" placeholder="例如: 08:00-22:00" />
         </el-form-item>

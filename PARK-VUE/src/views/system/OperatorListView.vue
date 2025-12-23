@@ -35,25 +35,35 @@
     <el-card>
       <el-table :data="tableData" v-loading="loading" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="48" />
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="name" label="名称" />
-        <el-table-column prop="contactName" label="联系人" />
-        <el-table-column prop="mobile" label="手机号" />
-        <el-table-column prop="email" label="邮箱" />
-        <el-table-column prop="status" label="状态">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="name" label="名称" min-width="180" />
+        <el-table-column prop="contactName" label="联系人" width="100" />
+        <el-table-column prop="mobile" label="手机号" width="120" />
+        <el-table-column label="账户余额" width="120">
           <template #default="scope">
-            <el-tag :type="scope.row.status === 1 ? 'success' : 'info'">
+            <span style="color: #67c23a; font-weight: 500">¥{{ formatMoney(scope.row.accountBalance) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="分账比例" width="100">
+          <template #default="scope">
+            {{ scope.row.settlementRatio ? (scope.row.settlementRatio * 100).toFixed(0) + '%' : '90%' }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="80">
+          <template #default="scope">
+            <el-tag size="small" :type="scope.row.status === 1 ? 'success' : 'info'">
               {{ scope.row.status === 1 ? '启用' : '禁用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" />
-        <el-table-column label="操作" width="200">
+        <el-table-column prop="createdAt" label="创建时间" width="160" />
+        <el-table-column label="操作" width="180" fixed="right">
           <template #default="scope">
-            <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
+            <el-button size="small" link type="primary" @click="handleEdit(scope.row)">编辑</el-button>
+            <el-button size="small" link type="primary" @click="viewAccount(scope.row)">账户</el-button>
             <el-popconfirm title="确定删除吗？" @confirm="handleDelete(scope.row.id)">
               <template #reference>
-                <el-button size="small" type="danger">删除</el-button>
+                <el-button size="small" link type="danger">删除</el-button>
               </template>
             </el-popconfirm>
           </template>
@@ -72,7 +82,8 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑运营商' : '新增运营商'" width="600px">
+    <!-- 编辑运营商弹窗 -->
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑运营商' : '新增运营商'" width="500px">
       <el-form :model="form" label-width="100px">
         <el-form-item label="名称" required>
           <el-input v-model="form.name" />
@@ -95,6 +106,40 @@
         <el-button type="primary" @click="handleSubmit">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 账户详情弹窗 -->
+    <el-dialog v-model="accountDialogVisible" :title="`${currentOperator?.name} - 账户详情`" width="700px">
+      <div class="account-info" v-if="currentAccount">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="账户余额">
+            <span style="color: #67c23a; font-size: 18px; font-weight: 600">¥{{ formatMoney(currentAccount.balance) }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="冻结金额">¥{{ formatMoney(currentAccount.frozenAmount) }}</el-descriptions-item>
+          <el-descriptions-item label="分账比例">{{ (currentAccount.settlementRatio * 100).toFixed(0) }}%</el-descriptions-item>
+          <el-descriptions-item label="更新时间">{{ currentAccount.updatedAt }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+      <div v-else class="text-center text-gray-400 py-8">暂无账户信息</div>
+      
+      <div class="mt-4" v-if="accountTransactions.length > 0">
+        <h4 class="mb-2 font-medium">最近交易记录</h4>
+        <el-table :data="accountTransactions" size="small" max-height="250">
+          <el-table-column prop="transType" label="类型" width="100" />
+          <el-table-column prop="amount" label="金额" width="100">
+            <template #default="{ row }">
+              <span :style="{ color: row.amount >= 0 ? '#67c23a' : '#f56c6c' }">
+                {{ row.amount >= 0 ? '+' : '' }}¥{{ formatMoney(row.amount) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="balanceAfter" label="余额" width="100">
+            <template #default="{ row }">¥{{ formatMoney(row.balanceAfter) }}</template>
+          </el-table-column>
+          <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="createdAt" label="时间" width="150" />
+        </el-table>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -103,11 +148,12 @@ import { ref, onMounted } from 'vue'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { getOperatorsPage, getOperatorsList, createOperator, updateOperator, deleteOperator, batchDelete, batchSave, batchUpdateStatus } from '@/api/system'
+import { getOperatorAccounts, getOperatorTransactions, type OperatorAccount, type AccountTransaction } from '@/api/account'
 import type { Operator } from '@/types'
 import { ElMessage } from 'element-plus'
 
 const loading = ref(false)
-const tableData = ref<Operator[]>([])
+const tableData = ref<(Operator & { accountBalance?: number; settlementRatio?: number })[]>([])
 const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
@@ -118,6 +164,15 @@ const fileInputRef = ref<HTMLInputElement>()
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const form = ref<Partial<Operator>>({})
+
+// 账户相关
+const accountDialogVisible = ref(false)
+const currentOperator = ref<Operator | null>(null)
+const currentAccount = ref<OperatorAccount | null>(null)
+const accountTransactions = ref<AccountTransaction[]>([])
+const operatorAccountsMap = ref<Map<number, OperatorAccount>>(new Map())
+
+const formatMoney = (value: number | undefined) => (value || 0).toFixed(2)
 
 const loadData = async () => {
   loading.value = true
@@ -132,9 +187,51 @@ const loadData = async () => {
     if (res.code === 200) {
       tableData.value = res.data.records
       total.value = res.data.total
+      // 加载账户信息
+      await loadOperatorAccounts()
     }
   } finally {
     loading.value = false
+  }
+}
+
+const loadOperatorAccounts = async () => {
+  try {
+    const res = await getOperatorAccounts({ current: 1, size: 100 })
+    if (res.data.code === 200) {
+      operatorAccountsMap.value.clear()
+      res.data.data.records.forEach((acc: OperatorAccount) => {
+        operatorAccountsMap.value.set(acc.operatorId, acc)
+      })
+      // 合并账户信息到表格数据
+      tableData.value = tableData.value.map(op => {
+        const acc = operatorAccountsMap.value.get(op.id)
+        return {
+          ...op,
+          accountBalance: acc?.balance || 0,
+          settlementRatio: acc?.settlementRatio || 0.9
+        }
+      })
+    }
+  } catch (e) {
+    console.error('加载账户信息失败', e)
+  }
+}
+
+const viewAccount = async (row: Operator) => {
+  currentOperator.value = row
+  currentAccount.value = operatorAccountsMap.value.get(row.id) || null
+  accountTransactions.value = []
+  accountDialogVisible.value = true
+  
+  // 加载交易记录
+  try {
+    const res = await getOperatorTransactions(row.id, { current: 1, size: 10 })
+    if (res.data.code === 200) {
+      accountTransactions.value = res.data.data.records
+    }
+  } catch (e) {
+    console.error('加载交易记录失败', e)
   }
 }
 
@@ -280,3 +377,9 @@ const onFileChange = async (e: Event) => {
 
 onMounted(loadData)
 </script>
+
+<style scoped>
+.account-info {
+  margin-bottom: 16px;
+}
+</style>
