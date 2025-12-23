@@ -32,10 +32,15 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                         "/payments/alipay/sandbox/notify",
                         "/payments/alipay/sandbox/return",
                         "/payments/alipay/sandbox/redirect",
+                        // Swagger/OpenAPI 相关路径
                         "/doc.html", 
+                        "/swagger-ui.html",
                         "/swagger-ui/**", 
+                        "/swagger-resources/**",
+                        "/v3/api-docs",
                         "/v3/api-docs/**",
-                        "/static/**",        // Allow access to static resources
+                        "/webjars/**",
+                        "/static/**",
                         "/favicon.ico"
                     )
                     .check(r -> {
